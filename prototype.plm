@@ -1,0 +1,3058 @@
+{
+  "version": "2.22",
+  "themes": {
+    "Mode": [
+      "Light",
+      "Dark"
+    ]
+  },
+  "variables": {
+    "--welcome-surface": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#FFFFFF"
+        },
+        {
+          "value": "#1C1C21",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--welcome-ink": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#18181B"
+        },
+        {
+          "value": "#F4F4F5"
+        },
+        {
+          "value": "#F4F4F5",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--welcome-soft": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#F1F1F3"
+        },
+        {
+          "value": "#2A2A31",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--welcome-accent": {
+      "type": "color",
+      "value": "#4F6BFF"
+    },
+    "--welcome-radius": {
+      "type": "number",
+      "value": 14
+    },
+    "--bg": {
+      "type": "color",
+      "value": "#0F1113"
+    },
+    "--surface": {
+      "type": "color",
+      "value": "#171A1D"
+    },
+    "--surface-2": {
+      "type": "color",
+      "value": "#1F2327"
+    },
+    "--border": {
+      "type": "color",
+      "value": "#2A2F34"
+    },
+    "--text": {
+      "type": "color",
+      "value": "#E9ECEE"
+    },
+    "--muted": {
+      "type": "color",
+      "value": "#8A939B"
+    },
+    "--accent": {
+      "type": "color",
+      "value": "#5EE3A1"
+    },
+    "--accent-ink": {
+      "type": "color",
+      "value": "#06281A"
+    },
+    "--running": {
+      "type": "color",
+      "value": "#F3B54A"
+    },
+    "--danger": {
+      "type": "color",
+      "value": "#F2716B"
+    },
+    "--font-ui": {
+      "type": "string",
+      "value": "Geist"
+    },
+    "--font-mono": {
+      "type": "string",
+      "value": "Geist Mono"
+    }
+  },
+  "children": [
+    {
+      "type": "frame",
+      "id": "JobRow",
+      "name": "Job row",
+      "reusable": true,
+      "context": "One job currently executing on one of the org runners. Data comes from the GitHub Actions API (workflow_job events / runs in progress for the org). Clicking the row opens the job's log page on GitHub; the elapsed time ticks every second.",
+      "width": 368,
+      "layout": "vertical",
+      "gap": 10,
+      "padding": 12,
+      "fill": "$--surface",
+      "cornerRadius": 8,
+      "stroke": "$--border",
+      "strokeWidth": 1,
+      "strokeAlignment": "inner",
+      "children": [
+        {
+          "type": "frame",
+          "id": "jr-top",
+          "name": "Top",
+          "layout": "horizontal",
+          "gap": 10,
+          "alignItems": "start",
+          "width": "fill_container",
+          "children": [
+            {
+              "type": "icon",
+              "id": "jr-icon",
+              "name": "Status icon",
+              "icon": "loader-circle",
+              "width": 16,
+              "height": 16,
+              "fill": "$--running"
+            },
+            {
+              "type": "frame",
+              "id": "jr-main",
+              "name": "Main",
+              "layout": "vertical",
+              "gap": 4,
+              "width": "fill_container",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "jr-workflow",
+                  "name": "Workflow",
+                  "content": "CI · test (node 20)",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "500",
+                  "fill": "$--text"
+                },
+                {
+                  "type": "frame",
+                  "id": "jr-meta",
+                  "name": "Meta",
+                  "layout": "horizontal",
+                  "gap": 6,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "jr-repo",
+                      "name": "Repo",
+                      "content": "mtech",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "fill": "$--text"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "jr-branch-icon",
+                      "name": "Branch icon",
+                      "icon": "git-branch",
+                      "width": 12,
+                      "height": 12,
+                      "fill": "$--muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "jr-branch",
+                      "name": "Branch",
+                      "content": "feat/billing-export",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 11,
+                      "fill": "$--muted"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "jr-side",
+              "name": "Side",
+              "layout": "vertical",
+              "gap": 4,
+              "alignItems": "end",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "jr-time",
+                  "name": "Elapsed",
+                  "content": "04:12",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "fill": "$--text"
+                },
+                {
+                  "type": "text",
+                  "id": "jr-runner",
+                  "name": "Runner",
+                  "content": "runner-1",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "jr-progress",
+          "name": "Progress",
+          "layout": "horizontal",
+          "gap": 8,
+          "alignItems": "center",
+          "width": "fill_container",
+          "padding": [
+            0,
+            0,
+            0,
+            26
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "jr-step",
+              "name": "Step",
+              "content": "Run tests",
+              "fontFamily": "$--font-ui",
+              "fontSize": 11,
+              "fill": "$--muted"
+            },
+            {
+              "type": "frame",
+              "id": "jr-track",
+              "name": "Track",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "height": 3,
+              "fill": "$--surface-2",
+              "cornerRadius": 2,
+              "clip": true,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "jr-fill",
+                  "name": "Fill",
+                  "width": 130,
+                  "height": 3,
+                  "fill": "$--running",
+                  "cornerRadius": 2
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "jr-steps",
+              "name": "Step count",
+              "content": "5/9",
+              "fontFamily": "$--font-mono",
+              "fontSize": 11,
+              "fill": "$--muted"
+            }
+          ]
+        }
+      ],
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "type": "frame",
+      "id": "Popover",
+      "name": "Tray popover — running",
+      "x": 480,
+      "y": 0,
+      "width": 400,
+      "layout": "vertical",
+      "fill": "$--bg",
+      "cornerRadius": 12,
+      "stroke": "$--border",
+      "strokeWidth": 1,
+      "strokeAlignment": "inner",
+      "clip": true,
+      "effect": {
+        "type": "shadow",
+        "shadowType": "outer",
+        "offset": {
+          "x": 0,
+          "y": 16
+        },
+        "blur": 40,
+        "spread": 0,
+        "color": "#00000066"
+      },
+      "context": "Popover that opens when the tray icon is clicked (Linux system tray). Controls the org-level self-hosted runner pool for Mutual-Tecnologia and shows the jobs it is executing. Polls the GitHub API every 5s while open.",
+      "children": [
+        {
+          "type": "frame",
+          "id": "Header",
+          "name": "Header",
+          "layout": "horizontal",
+          "width": "fill_container",
+          "padding": [
+            16,
+            16,
+            12,
+            16
+          ],
+          "gap": 12,
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "name": "Org badge",
+              "width": 32,
+              "height": 32,
+              "cornerRadius": 8,
+              "fill": "$--surface-2",
+              "layout": "horizontal",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "server",
+                  "width": 16,
+                  "height": 16,
+                  "fill": "$--accent",
+                  "id": "dnc6K"
+                }
+              ],
+              "id": "2L0q4"
+            },
+            {
+              "type": "frame",
+              "name": "Org",
+              "layout": "vertical",
+              "gap": 2,
+              "width": "fill_container",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "Mutual-Tecnologia",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "fill": "$--text",
+                  "id": "6VHPn"
+                },
+                {
+                  "type": "text",
+                  "content": "Org runners · linux-x64 · v2.321.0",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "iwXaq"
+                }
+              ],
+              "id": "7KdMr"
+            },
+            {
+              "type": "frame",
+              "name": "Header actions",
+              "layout": "horizontal",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Refresh button",
+                  "width": 28,
+                  "height": 28,
+                  "cornerRadius": 6,
+                  "layout": "horizontal",
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "icon": "refresh-cw",
+                      "width": 15,
+                      "height": 15,
+                      "fill": "$--muted",
+                      "id": "bJZNr"
+                    }
+                  ],
+                  "id": "PaWeW"
+                },
+                {
+                  "type": "frame",
+                  "name": "Settings button",
+                  "context": "Opens the settings view: org, runner labels, work directory, token, start on login.",
+                  "width": 28,
+                  "height": 28,
+                  "cornerRadius": 6,
+                  "layout": "horizontal",
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "icon": "settings",
+                      "width": 15,
+                      "height": 15,
+                      "fill": "$--muted",
+                      "id": "PyvGb"
+                    }
+                  ],
+                  "id": "UwSSv"
+                }
+              ],
+              "id": "PhQRH"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Control",
+          "name": "Pool control",
+          "layout": "vertical",
+          "width": "fill_container",
+          "padding": [
+            0,
+            16,
+            16,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "ControlCard",
+              "name": "Control card",
+              "layout": "vertical",
+              "width": "fill_container",
+              "fill": "$--surface",
+              "cornerRadius": 10,
+              "stroke": "$--border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Status row",
+                  "layout": "horizontal",
+                  "width": "fill_container",
+                  "padding": [
+                    14,
+                    14
+                  ],
+                  "gap": 12,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Status",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "width": "fill_container",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Status line",
+                          "layout": "horizontal",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "name": "Status dot",
+                              "width": 8,
+                              "height": 8,
+                              "fill": "$--accent",
+                              "effect": {
+                                "type": "shadow",
+                                "shadowType": "outer",
+                                "offset": {
+                                  "x": 0,
+                                  "y": 0
+                                },
+                                "blur": 8,
+                                "spread": 1,
+                                "color": "#5EE3A166"
+                              },
+                              "id": "sbGVi"
+                            },
+                            {
+                              "type": "text",
+                              "content": "Running",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "600",
+                              "fill": "$--text",
+                              "id": "d2thQ"
+                            }
+                          ],
+                          "id": "5tDp8"
+                        },
+                        {
+                          "type": "text",
+                          "content": "Up for 2h 14m · 47 jobs today",
+                          "fontFamily": "$--font-ui",
+                          "fontSize": 12,
+                          "fill": "$--muted",
+                          "id": "psItb"
+                        }
+                      ],
+                      "id": "NeaG0"
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Stop button",
+                      "context": "Gracefully stops every runner instance: busy runners finish their current job first (shown as 'Stopping…'). Long-press or menu offers 'Stop now' which cancels running jobs.",
+                      "layout": "horizontal",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "padding": [
+                        7,
+                        12
+                      ],
+                      "cornerRadius": 7,
+                      "stroke": "#F2716B55",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "icon": "square",
+                          "width": 12,
+                          "height": 12,
+                          "fill": "$--danger",
+                          "id": "KaKQZ"
+                        },
+                        {
+                          "type": "text",
+                          "content": "Stop",
+                          "fontFamily": "$--font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "500",
+                          "fill": "$--danger",
+                          "id": "foJji"
+                        }
+                      ],
+                      "id": "xY27v"
+                    }
+                  ],
+                  "id": "l48y2"
+                },
+                {
+                  "type": "frame",
+                  "name": "Divider",
+                  "width": "fill_container",
+                  "height": 1,
+                  "fill": "$--border",
+                  "id": "gN898"
+                },
+                {
+                  "type": "frame",
+                  "name": "Instances row",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "padding": [
+                    14,
+                    14
+                  ],
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Instances header",
+                      "layout": "horizontal",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Instances label",
+                          "layout": "vertical",
+                          "gap": 3,
+                          "width": "fill_container",
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "Instances",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "500",
+                              "fill": "$--text",
+                              "id": "T58EZ"
+                            },
+                            {
+                              "type": "text",
+                              "content": "Parallel jobs the pool can take",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 12,
+                              "fill": "$--muted",
+                              "id": "obVyj"
+                            }
+                          ],
+                          "id": "WVZg5"
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Stepper",
+                          "context": "Changes the number of runner instances (1–8). Adding registers and starts a new runner; removing waits for that instance to go idle before deregistering it.",
+                          "layout": "horizontal",
+                          "alignItems": "center",
+                          "fill": "$--bg",
+                          "cornerRadius": 7,
+                          "stroke": "$--border",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Decrease",
+                              "width": 30,
+                              "height": 30,
+                              "layout": "horizontal",
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "minus",
+                                  "width": 14,
+                                  "height": 14,
+                                  "fill": "$--text",
+                                  "id": "MQVSw"
+                                }
+                              ],
+                              "id": "ZPFrd"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Value",
+                              "width": 32,
+                              "height": 30,
+                              "layout": "horizontal",
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "stroke": "$--border",
+                              "strokeWidth": {
+                                "top": 0,
+                                "right": 1,
+                                "bottom": 0,
+                                "left": 1
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "content": "6",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "fill": "$--text",
+                                  "id": "xvffY"
+                                }
+                              ],
+                              "id": "pgaHH"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Increase",
+                              "width": 30,
+                              "height": 30,
+                              "layout": "horizontal",
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "plus",
+                                  "width": 14,
+                                  "height": 14,
+                                  "fill": "$--text",
+                                  "id": "CTN94"
+                                }
+                              ],
+                              "id": "CCirp"
+                            }
+                          ],
+                          "id": "t5bvr"
+                        }
+                      ],
+                      "id": "yBQSX"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Slots",
+                      "name": "Instance slots",
+                      "context": "Grid of runner instances, at most 3 per row, in order. Amber = busy, green outline = idle and listening, dim = starting/offline. Hover shows the runner name and its current job. Rows are added as the instance count grows; empty cells in the last row are invisible fillers that keep the columns aligned.",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "runRow1",
+                          "name": "Slot row 1",
+                          "layout": "horizontal",
+                          "gap": 6,
+                          "width": "fill_container",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Slot 1 busy",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "fill": "#F3B54A1F",
+                              "stroke": "#F3B54A66",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "loader-circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--running",
+                                  "id": "IKyZI"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-1",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--running",
+                                  "id": "jWmMY"
+                                }
+                              ],
+                              "id": "CJcwv"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Slot 2 busy",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "fill": "#F3B54A1F",
+                              "stroke": "#F3B54A66",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "loader-circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--running",
+                                  "id": "1qC6f"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-2",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--running",
+                                  "id": "nM9Tn"
+                                }
+                              ],
+                              "id": "xUm5r"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Slot 3 busy",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "fill": "#F3B54A1F",
+                              "stroke": "#F3B54A66",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "loader-circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--running",
+                                  "id": "pERiY"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-3",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--running",
+                                  "id": "0jva9"
+                                }
+                              ],
+                              "id": "8QArt"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "runRow2",
+                          "name": "Slot row 2",
+                          "layout": "horizontal",
+                          "gap": 6,
+                          "width": "fill_container",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Slot 4 busy",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "stroke": "#F3B54A66",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "loader-circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--running",
+                                  "id": "TSPdZ"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-4",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--running",
+                                  "id": "fxsXA"
+                                }
+                              ],
+                              "id": "LjagS",
+                              "fill": "#F3B54A1F"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "runFillA",
+                              "name": "Slot 5 busy",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "fill": "#F3B54A1F",
+                              "stroke": "#F3B54A66",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "loader-circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--running",
+                                  "id": "01YDy"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-5",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--running",
+                                  "id": "9ORvg"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "runFillB",
+                              "name": "Slot 6 starting",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "fill": "$--bg",
+                              "stroke": "$--border",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "ellipse",
+                                  "width": 6,
+                                  "height": 6,
+                                  "fill": "$--muted",
+                                  "opacity": 0.6,
+                                  "id": "5WwHD"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-6",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--muted",
+                                  "id": "ohV9G"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Slots legend",
+                      "layout": "horizontal",
+                      "gap": 14,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "layout": "horizontal",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "width": 6,
+                              "height": 6,
+                              "fill": "$--running",
+                              "id": "0fTDC"
+                            },
+                            {
+                              "type": "text",
+                              "content": "5 busy",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 12,
+                              "fill": "$--muted",
+                              "id": "2F23E"
+                            }
+                          ],
+                          "id": "Z2m3O"
+                        },
+                        {
+                          "type": "frame",
+                          "layout": "horizontal",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "width": 6,
+                              "height": 6,
+                              "fill": "$--muted",
+                              "id": "vOsem"
+                            },
+                            {
+                              "type": "text",
+                              "content": "1 starting",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 12,
+                              "fill": "$--muted",
+                              "id": "5JGKr"
+                            }
+                          ],
+                          "id": "l8y2D"
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": 1,
+                          "id": "yJvaE"
+                        },
+                        {
+                          "type": "text",
+                          "content": "CPU 62% · RAM 9.1 / 32 GB",
+                          "fontFamily": "$--font-mono",
+                          "fontSize": 11,
+                          "fill": "$--muted",
+                          "id": "WGLcI"
+                        }
+                      ],
+                      "id": "4G4aN",
+                      "width": "fill_container"
+                    }
+                  ],
+                  "id": "TjAO2"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Running",
+          "name": "Running now",
+          "layout": "vertical",
+          "width": "fill_container",
+          "padding": [
+            0,
+            16,
+            16,
+            16
+          ],
+          "gap": 8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Section header",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "alignItems": "center",
+              "gap": 8,
+              "padding": [
+                4,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "content": "RUNNING NOW",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "letterSpacing": 0.8,
+                  "fill": "$--muted",
+                  "id": "ZQU1U"
+                },
+                {
+                  "type": "frame",
+                  "name": "Count",
+                  "layout": "horizontal",
+                  "padding": [
+                    1,
+                    6
+                  ],
+                  "cornerRadius": 4,
+                  "fill": "#F3B54A1F",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "5",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 11,
+                      "fontWeight": "600",
+                      "fill": "$--running",
+                      "id": "YVLxM"
+                    }
+                  ],
+                  "id": "5u8Nr"
+                },
+                {
+                  "type": "frame",
+                  "name": "Spacer",
+                  "width": "fill_container",
+                  "height": 1,
+                  "id": "U8umf"
+                },
+                {
+                  "type": "text",
+                  "content": "mtech 3 · elo 2",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "du75Z"
+                }
+              ],
+              "id": "DJy3u"
+            },
+            {
+              "type": "frame",
+              "id": "JobViewport",
+              "name": "Job list (scroll area)",
+              "context": "Scroll area capped at 3.3 rows (298px) so a partly visible 4th row signals there is more. Uses a scroll-fade like shadcn's: the bottom edge fades into the background while more content is below, and a matching top fade appears once scrolled down. With 3 jobs or fewer it hugs its content and shows no fade.",
+              "layout": "vertical",
+              "gap": 8,
+              "width": "fill_container",
+              "height": 298,
+              "clip": true,
+              "children": [
+                {
+                  "type": "ref",
+                  "id": "job1",
+                  "ref": "JobRow",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "ref",
+                  "id": "job2",
+                  "ref": "JobRow",
+                  "width": "fill_container",
+                  "descendants": {
+                    "jr-workflow": {
+                      "content": "CI · build"
+                    },
+                    "jr-repo": {
+                      "content": "elo"
+                    },
+                    "jr-branch": {
+                      "content": "main"
+                    },
+                    "jr-time": {
+                      "content": "01:47"
+                    },
+                    "jr-runner": {
+                      "content": "runner-2"
+                    },
+                    "jr-step": {
+                      "content": "Install dependencies"
+                    },
+                    "jr-fill": {
+                      "width": 70
+                    },
+                    "jr-steps": {
+                      "content": "3/7"
+                    }
+                  }
+                },
+                {
+                  "type": "ref",
+                  "id": "job3",
+                  "ref": "JobRow",
+                  "width": "fill_container",
+                  "descendants": {
+                    "jr-workflow": {
+                      "content": "Preview · deploy"
+                    },
+                    "jr-repo": {
+                      "content": "mtech"
+                    },
+                    "jr-branch": {
+                      "content": "pr-482"
+                    },
+                    "jr-time": {
+                      "content": "00:38"
+                    },
+                    "jr-runner": {
+                      "content": "runner-3"
+                    },
+                    "jr-step": {
+                      "content": "Checkout"
+                    },
+                    "jr-fill": {
+                      "width": 36
+                    },
+                    "jr-steps": {
+                      "content": "2/6"
+                    }
+                  }
+                },
+                {
+                  "type": "ref",
+                  "id": "job4",
+                  "ref": "JobRow",
+                  "width": "fill_container",
+                  "descendants": {
+                    "jr-workflow": {
+                      "content": "CI · e2e (chromium)"
+                    },
+                    "jr-repo": {
+                      "content": "elo"
+                    },
+                    "jr-branch": {
+                      "content": "fix/login-redirect"
+                    },
+                    "jr-time": {
+                      "content": "00:21"
+                    },
+                    "jr-runner": {
+                      "content": "runner-4"
+                    },
+                    "jr-step": {
+                      "content": "Setup Node"
+                    },
+                    "jr-fill": {
+                      "width": 24
+                    },
+                    "jr-steps": {
+                      "content": "2/11"
+                    }
+                  }
+                },
+                {
+                  "type": "ref",
+                  "id": "job5",
+                  "ref": "JobRow",
+                  "width": "fill_container",
+                  "descendants": {
+                    "jr-workflow": {
+                      "content": "CI · typecheck"
+                    },
+                    "jr-repo": {
+                      "content": "mtech"
+                    },
+                    "jr-branch": {
+                      "content": "feat/billing-export"
+                    },
+                    "jr-time": {
+                      "content": "00:09"
+                    },
+                    "jr-runner": {
+                      "content": "runner-5"
+                    },
+                    "jr-step": {
+                      "content": "Set up job"
+                    },
+                    "jr-fill": {
+                      "width": 12
+                    },
+                    "jr-steps": {
+                      "content": "1/5"
+                    }
+                  }
+                },
+                {
+                  "type": "frame",
+                  "id": "JobFadeBottom",
+                  "name": "Scroll fade (bottom)",
+                  "context": "Gradient mask from transparent to the popover background; visible while there is content below the fold.",
+                  "layoutPosition": "absolute",
+                  "x": 0,
+                  "y": 250,
+                  "width": 368,
+                  "height": 48,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "linear",
+                    "rotation": 180,
+                    "colors": [
+                      {
+                        "color": "#0F111300",
+                        "position": 0
+                      },
+                      {
+                        "color": "$--bg",
+                        "position": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Queued",
+          "name": "Queued",
+          "layout": "vertical",
+          "width": "fill_container",
+          "padding": [
+            0,
+            16,
+            16,
+            16
+          ],
+          "gap": 8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Section header",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "alignItems": "center",
+              "gap": 8,
+              "padding": [
+                4,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "content": "QUEUED",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "letterSpacing": 0.8,
+                  "fill": "$--muted",
+                  "id": "G8Imj"
+                },
+                {
+                  "type": "frame",
+                  "name": "Count",
+                  "layout": "horizontal",
+                  "padding": [
+                    1,
+                    6
+                  ],
+                  "cornerRadius": 4,
+                  "fill": "$--surface-2",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "1",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 11,
+                      "fontWeight": "600",
+                      "fill": "$--text",
+                      "id": "BnjID"
+                    }
+                  ],
+                  "id": "3nDie"
+                }
+              ],
+              "id": "sgQtN"
+            },
+            {
+              "type": "frame",
+              "name": "Queued job",
+              "context": "Job waiting for a free runner with matching labels. Here the instance count was just raised to 6, so runner-6 is registering and will pick this job up.",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "gap": 10,
+              "alignItems": "center",
+              "padding": [
+                10,
+                12
+              ],
+              "cornerRadius": 8,
+              "stroke": "$--border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "hourglass",
+                  "width": 16,
+                  "height": 16,
+                  "fill": "$--muted",
+                  "id": "m3gCu"
+                },
+                {
+                  "type": "frame",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "width": "fill_container",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "CI · lint",
+                      "fontFamily": "$--font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "500",
+                      "fill": "$--text",
+                      "id": "oPvtY"
+                    },
+                    {
+                      "type": "frame",
+                      "layout": "horizontal",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "elo",
+                          "fontFamily": "$--font-mono",
+                          "fontSize": 11,
+                          "fontWeight": "500",
+                          "fill": "$--text",
+                          "id": "8Qrde"
+                        },
+                        {
+                          "type": "icon",
+                          "icon": "git-branch",
+                          "width": 12,
+                          "height": 12,
+                          "fill": "$--muted",
+                          "id": "nS3HM"
+                        },
+                        {
+                          "type": "text",
+                          "content": "fix/session-timeout",
+                          "fontFamily": "$--font-mono",
+                          "fontSize": 11,
+                          "fill": "$--muted",
+                          "id": "eaHnr"
+                        }
+                      ],
+                      "id": "1jaRJ"
+                    }
+                  ],
+                  "id": "faifE"
+                },
+                {
+                  "type": "frame",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "00:22",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "fill": "$--text",
+                      "id": "YUMAv"
+                    },
+                    {
+                      "type": "text",
+                      "content": "next: runner-6",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 11,
+                      "fill": "$--muted",
+                      "id": "L2Dnl"
+                    }
+                  ],
+                  "id": "a0sib"
+                }
+              ],
+              "id": "DK7vG"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Recent",
+          "name": "Recent",
+          "layout": "vertical",
+          "width": "fill_container",
+          "padding": [
+            0,
+            16,
+            12,
+            16
+          ],
+          "gap": 4,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Section header",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "alignItems": "center",
+              "gap": 8,
+              "padding": [
+                4,
+                0,
+                4,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "content": "RECENT",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "letterSpacing": 0.8,
+                  "fill": "$--muted",
+                  "id": "UfNl0"
+                },
+                {
+                  "type": "frame",
+                  "name": "Spacer",
+                  "width": "fill_container",
+                  "height": 1,
+                  "id": "oXwmU"
+                },
+                {
+                  "type": "text",
+                  "content": "Today 44 passed · 3 failed",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "u8JUZ"
+                }
+              ],
+              "id": "EicGR"
+            },
+            {
+              "type": "frame",
+              "name": "Recent row",
+              "context": "Finished job. Click opens the run on GitHub; failed rows offer 'Re-run' on hover.",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "gap": 10,
+              "alignItems": "center",
+              "padding": [
+                6,
+                0
+              ],
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "circle-check",
+                  "width": 14,
+                  "height": 14,
+                  "fill": "$--accent",
+                  "id": "hGeFM"
+                },
+                {
+                  "type": "text",
+                  "content": "mtech",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "fill": "$--text",
+                  "id": "1K4lJ"
+                },
+                {
+                  "type": "text",
+                  "content": "CI · test",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "width": "fill_container",
+                  "textGrowth": "fixed-width",
+                  "id": "pGJLF"
+                },
+                {
+                  "type": "text",
+                  "content": "6m 02s",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "rlDmc"
+                },
+                {
+                  "type": "text",
+                  "content": "12m ago",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "width": 56,
+                  "textGrowth": "fixed-width",
+                  "textAlign": "right",
+                  "id": "SPZOk"
+                }
+              ],
+              "id": "C5JZE"
+            },
+            {
+              "type": "frame",
+              "name": "Recent row",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "gap": 10,
+              "alignItems": "center",
+              "padding": [
+                6,
+                0
+              ],
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "circle-x",
+                  "width": 14,
+                  "height": 14,
+                  "fill": "$--danger",
+                  "id": "fhFwJ"
+                },
+                {
+                  "type": "text",
+                  "content": "elo",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "fill": "$--text",
+                  "id": "c7NQg"
+                },
+                {
+                  "type": "text",
+                  "content": "CI · e2e",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "width": "fill_container",
+                  "textGrowth": "fixed-width",
+                  "id": "NpTAd"
+                },
+                {
+                  "type": "text",
+                  "content": "3m 40s",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "UzFkH"
+                },
+                {
+                  "type": "text",
+                  "content": "38m ago",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "width": 56,
+                  "textGrowth": "fixed-width",
+                  "textAlign": "right",
+                  "id": "MY1bk"
+                }
+              ],
+              "id": "72p4W"
+            },
+            {
+              "type": "frame",
+              "name": "Recent row",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "gap": 10,
+              "alignItems": "center",
+              "padding": [
+                6,
+                0
+              ],
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "circle-check",
+                  "width": 14,
+                  "height": 14,
+                  "fill": "$--accent",
+                  "id": "As7NZ"
+                },
+                {
+                  "type": "text",
+                  "content": "mtech",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "fill": "$--text",
+                  "id": "jBSOX"
+                },
+                {
+                  "type": "text",
+                  "content": "Release · publish",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "width": "fill_container",
+                  "textGrowth": "fixed-width",
+                  "id": "tk1DM"
+                },
+                {
+                  "type": "text",
+                  "content": "2m 15s",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "FfOqt"
+                },
+                {
+                  "type": "text",
+                  "content": "1h ago",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "width": 56,
+                  "textGrowth": "fixed-width",
+                  "textAlign": "right",
+                  "id": "QFqqt"
+                }
+              ],
+              "id": "ZX4hf"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Footer",
+          "name": "Footer",
+          "layout": "horizontal",
+          "width": "fill_container",
+          "padding": [
+            10,
+            16
+          ],
+          "gap": 16,
+          "alignItems": "center",
+          "fill": "$--surface",
+          "stroke": "$--border",
+          "strokeWidth": {
+            "top": 1,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Open GitHub",
+              "context": "Opens github.com/organizations/Mutual-Tecnologia/settings/actions/runners.",
+              "layout": "horizontal",
+              "gap": 6,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "github",
+                  "width": 13,
+                  "height": 13,
+                  "fill": "$--muted",
+                  "id": "J7ZWt"
+                },
+                {
+                  "type": "text",
+                  "content": "Runners on GitHub",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "id": "ilS9B"
+                }
+              ],
+              "id": "rgVe2"
+            },
+            {
+              "type": "frame",
+              "name": "Logs",
+              "context": "Opens the local runner logs folder (_diag) of the selected instance.",
+              "layout": "horizontal",
+              "gap": 6,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "file-text",
+                  "width": 13,
+                  "height": 13,
+                  "fill": "$--muted",
+                  "id": "fHa1M"
+                },
+                {
+                  "type": "text",
+                  "content": "Logs",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "id": "XksLf"
+                }
+              ],
+              "id": "9WHAk"
+            },
+            {
+              "type": "frame",
+              "name": "Spacer",
+              "width": "fill_container",
+              "height": 1,
+              "id": "rJ48y"
+            },
+            {
+              "type": "text",
+              "name": "Quit",
+              "context": "Quits the tray app. Asks whether to keep runners running in the background (systemd) or stop them.",
+              "content": "Quit",
+              "fontFamily": "$--font-ui",
+              "fontSize": 12,
+              "fill": "$--muted",
+              "id": "WJcSr"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "1IAj1",
+      "name": "Tray popover — stopped",
+      "x": 960.0,
+      "y": 0.0,
+      "width": 400,
+      "layout": "vertical",
+      "fill": "$--bg",
+      "cornerRadius": 12,
+      "stroke": "$--border",
+      "strokeWidth": 1,
+      "strokeAlignment": "inner",
+      "clip": true,
+      "effect": {
+        "type": "shadow",
+        "shadowType": "outer",
+        "offset": {
+          "x": 0,
+          "y": 16
+        },
+        "blur": 40,
+        "spread": 0,
+        "color": "#00000066"
+      },
+      "context": "Same popover when the pool is stopped: no runner is listening, so new jobs from the org stay queued on GitHub until Start is pressed.",
+      "children": [
+        {
+          "type": "frame",
+          "id": "Y1U4I",
+          "name": "Header",
+          "layout": "horizontal",
+          "width": "fill_container",
+          "padding": [
+            16,
+            16,
+            12,
+            16
+          ],
+          "gap": 12,
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "name": "Org badge",
+              "width": 32,
+              "height": 32,
+              "cornerRadius": 8,
+              "fill": "$--surface-2",
+              "layout": "horizontal",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "server",
+                  "width": 16,
+                  "height": 16,
+                  "fill": "$--accent",
+                  "id": "8Fn03"
+                }
+              ],
+              "id": "Pevn0"
+            },
+            {
+              "type": "frame",
+              "name": "Org",
+              "layout": "vertical",
+              "gap": 2,
+              "width": "fill_container",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "Mutual-Tecnologia",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "fill": "$--text",
+                  "id": "DrfUT"
+                },
+                {
+                  "type": "text",
+                  "content": "Org runners · linux-x64 · v2.321.0",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "tfulF"
+                }
+              ],
+              "id": "B4Lpn"
+            },
+            {
+              "type": "frame",
+              "name": "Header actions",
+              "layout": "horizontal",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Refresh button",
+                  "width": 28,
+                  "height": 28,
+                  "cornerRadius": 6,
+                  "layout": "horizontal",
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "icon": "refresh-cw",
+                      "width": 15,
+                      "height": 15,
+                      "fill": "$--muted",
+                      "id": "ZG7Js"
+                    }
+                  ],
+                  "id": "yBJZW"
+                },
+                {
+                  "type": "frame",
+                  "name": "Settings button",
+                  "context": "Opens the settings view: org, runner labels, work directory, token, start on login.",
+                  "width": 28,
+                  "height": 28,
+                  "cornerRadius": 6,
+                  "layout": "horizontal",
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "icon": "settings",
+                      "width": 15,
+                      "height": 15,
+                      "fill": "$--muted",
+                      "id": "dh6Tz"
+                    }
+                  ],
+                  "id": "mAUwE"
+                }
+              ],
+              "id": "FCGJu"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "N8SpY",
+          "name": "Pool control",
+          "layout": "vertical",
+          "width": "fill_container",
+          "padding": [
+            0,
+            16,
+            16,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "7qadm",
+              "name": "Control card",
+              "layout": "vertical",
+              "width": "fill_container",
+              "fill": "$--surface",
+              "cornerRadius": 10,
+              "stroke": "$--border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Status row",
+                  "layout": "horizontal",
+                  "width": "fill_container",
+                  "padding": [
+                    14,
+                    14
+                  ],
+                  "gap": 12,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Status",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "width": "fill_container",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Status line",
+                          "layout": "horizontal",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "name": "Status dot",
+                              "width": 8,
+                              "height": 8,
+                              "fill": "$--muted",
+                              "id": "IV4ZD"
+                            },
+                            {
+                              "type": "text",
+                              "content": "Stopped",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "600",
+                              "fill": "$--text",
+                              "id": "fXUY7"
+                            }
+                          ],
+                          "id": "UClx0"
+                        },
+                        {
+                          "type": "text",
+                          "content": "Since 14:02 · jobs wait on GitHub",
+                          "fontFamily": "$--font-ui",
+                          "fontSize": 12,
+                          "fill": "$--muted",
+                          "id": "CuNd2"
+                        }
+                      ],
+                      "id": "kommi"
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Start button",
+                      "context": "Starts the configured number of runner instances (registering any that are missing) and returns to the running view.",
+                      "layout": "horizontal",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "padding": [
+                        7,
+                        12
+                      ],
+                      "cornerRadius": 7,
+                      "fill": "$--accent",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "icon": "play",
+                          "width": 12,
+                          "height": 12,
+                          "fill": "$--accent-ink",
+                          "id": "yZV7G"
+                        },
+                        {
+                          "type": "text",
+                          "content": "Start",
+                          "fontFamily": "$--font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "600",
+                          "fill": "$--accent-ink",
+                          "id": "8bf3f"
+                        }
+                      ],
+                      "id": "JbFpD"
+                    }
+                  ],
+                  "id": "5BV2P"
+                },
+                {
+                  "type": "frame",
+                  "name": "Divider",
+                  "width": "fill_container",
+                  "height": 1,
+                  "fill": "$--border",
+                  "id": "BfiZr"
+                },
+                {
+                  "type": "frame",
+                  "name": "Instances row",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "padding": [
+                    14,
+                    14
+                  ],
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Instances header",
+                      "layout": "horizontal",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Instances label",
+                          "layout": "vertical",
+                          "gap": 3,
+                          "width": "fill_container",
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "Instances",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "500",
+                              "fill": "$--text",
+                              "id": "mmkP4"
+                            },
+                            {
+                              "type": "text",
+                              "content": "Parallel jobs the pool can take",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 12,
+                              "fill": "$--muted",
+                              "id": "3xK9o"
+                            }
+                          ],
+                          "id": "bzppC"
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Stepper",
+                          "context": "Changes the number of runner instances (1–8). Adding registers and starts a new runner; removing waits for that instance to go idle before deregistering it.",
+                          "layout": "horizontal",
+                          "alignItems": "center",
+                          "fill": "$--bg",
+                          "cornerRadius": 7,
+                          "stroke": "$--border",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Decrease",
+                              "width": 30,
+                              "height": 30,
+                              "layout": "horizontal",
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "minus",
+                                  "width": 14,
+                                  "height": 14,
+                                  "fill": "$--text",
+                                  "id": "7nQZB"
+                                }
+                              ],
+                              "id": "AiORt"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Value",
+                              "width": 32,
+                              "height": 30,
+                              "layout": "horizontal",
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "stroke": "$--border",
+                              "strokeWidth": {
+                                "top": 0,
+                                "right": 1,
+                                "bottom": 0,
+                                "left": 1
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "content": "4",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "fill": "$--text",
+                                  "id": "K7Epv"
+                                }
+                              ],
+                              "id": "Lscer"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Increase",
+                              "width": 30,
+                              "height": 30,
+                              "layout": "horizontal",
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "plus",
+                                  "width": 14,
+                                  "height": 14,
+                                  "fill": "$--text",
+                                  "id": "ySke0"
+                                }
+                              ],
+                              "id": "YQ3a3"
+                            }
+                          ],
+                          "id": "47xHV"
+                        }
+                      ],
+                      "id": "7mtOR"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "angu1",
+                      "name": "Instance slots",
+                      "context": "Grid of runner instances, at most 3 per row, in order. Amber = busy, green outline = idle and listening, dim = starting/offline. Hover shows the runner name and its current job. Rows are added as the instance count grows; empty cells in the last row are invisible fillers that keep the columns aligned.",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "stopRow1",
+                          "name": "Slot row 1",
+                          "layout": "horizontal",
+                          "gap": 6,
+                          "width": "fill_container",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Slot 1 offline",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "fill": "$--bg",
+                              "stroke": "$--border",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--muted",
+                                  "id": "6o3Q2"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-1",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--muted",
+                                  "id": "vWyrm"
+                                }
+                              ],
+                              "id": "FcQKE"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Slot 2 offline",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "fill": "$--bg",
+                              "stroke": "$--border",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--muted",
+                                  "id": "TDCGB"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-2",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--muted",
+                                  "id": "Bzhzl"
+                                }
+                              ],
+                              "id": "AzWYP"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Slot 3 offline",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "fill": "$--bg",
+                              "stroke": "$--border",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--muted",
+                                  "id": "rwVDG"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-3",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--muted",
+                                  "id": "BcuRf"
+                                }
+                              ],
+                              "id": "Xd7lI"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "stopRow2",
+                          "name": "Slot row 2",
+                          "layout": "horizontal",
+                          "gap": 6,
+                          "width": "fill_container",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Slot 4 offline",
+                              "width": "fill_container",
+                              "height": 28,
+                              "cornerRadius": 6,
+                              "stroke": "$--border",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "layout": "horizontal",
+                              "gap": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "icon": "circle",
+                                  "width": 11,
+                                  "height": 11,
+                                  "fill": "$--muted",
+                                  "id": "iXOOP"
+                                },
+                                {
+                                  "type": "text",
+                                  "content": "runner-4",
+                                  "fontFamily": "$--font-mono",
+                                  "fontSize": 10,
+                                  "fill": "$--muted",
+                                  "id": "BTFih"
+                                }
+                              ],
+                              "id": "Jm40r",
+                              "fill": "$--bg"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "stopFillA",
+                              "name": "Grid filler",
+                              "width": "fill_container",
+                              "height": 28
+                            },
+                            {
+                              "type": "frame",
+                              "id": "stopFillB",
+                              "name": "Grid filler",
+                              "width": "fill_container",
+                              "height": 28
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Slots legend",
+                      "layout": "horizontal",
+                      "gap": 14,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "layout": "horizontal",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "width": 6,
+                              "height": 6,
+                              "fill": "$--muted",
+                              "id": "sNFUx"
+                            },
+                            {
+                              "type": "text",
+                              "content": "4 offline",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 12,
+                              "fill": "$--muted",
+                              "id": "39OpD"
+                            }
+                          ],
+                          "id": "TAIyD"
+                        },
+                        {
+                          "type": "frame",
+                          "layout": "horizontal",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "width": 6,
+                              "height": 6,
+                              "fill": "$--muted",
+                              "id": "4SPLC"
+                            },
+                            {
+                              "type": "text",
+                              "content": "1 starting",
+                              "fontFamily": "$--font-ui",
+                              "fontSize": 12,
+                              "fill": "$--muted",
+                              "id": "cl6Hn"
+                            }
+                          ],
+                          "id": "77DwC",
+                          "enabled": false
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": 1,
+                          "id": "9vY8n"
+                        },
+                        {
+                          "type": "text",
+                          "content": "CPU 4% · RAM 3.2 / 32 GB",
+                          "fontFamily": "$--font-mono",
+                          "fontSize": 11,
+                          "fill": "$--muted",
+                          "id": "sB17w"
+                        }
+                      ],
+                      "id": "F9Ddo",
+                      "width": "fill_container"
+                    }
+                  ],
+                  "id": "WLqGW"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "kz9iP",
+          "name": "Running now",
+          "layout": "vertical",
+          "width": "fill_container",
+          "padding": [
+            0,
+            16,
+            16,
+            16
+          ],
+          "gap": 8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Section header",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "alignItems": "center",
+              "gap": 8,
+              "padding": [
+                4,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "content": "RUNNING NOW",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "letterSpacing": 0.8,
+                  "fill": "$--muted",
+                  "id": "08W5M"
+                }
+              ],
+              "id": "vdLjN"
+            },
+            {
+              "type": "frame",
+              "name": "Empty state",
+              "context": "Shown when no job is running. While stopped it points to Start; while running and idle it reads 'Listening for jobs on mtech, elo…'.",
+              "layout": "vertical",
+              "width": "fill_container",
+              "padding": [
+                28,
+                24
+              ],
+              "gap": 8,
+              "alignItems": "center",
+              "cornerRadius": 8,
+              "stroke": "$--border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "pause",
+                  "width": 20,
+                  "height": 20,
+                  "fill": "$--muted",
+                  "id": "otKEW"
+                },
+                {
+                  "type": "text",
+                  "content": "No runner is listening",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "500",
+                  "fill": "$--text",
+                  "id": "SS6Xu"
+                },
+                {
+                  "type": "text",
+                  "content": "Press Start to bring 4 instances online. Queued jobs will be picked up right away.",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "lineHeight": 1.45,
+                  "fill": "$--muted",
+                  "textAlign": "center",
+                  "textGrowth": "fixed-width",
+                  "width": 260,
+                  "id": "NKxrg"
+                }
+              ],
+              "id": "LUpTh"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "RDiBw",
+          "name": "Queued",
+          "layout": "vertical",
+          "width": "fill_container",
+          "padding": [
+            0,
+            16,
+            16,
+            16
+          ],
+          "gap": 8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Section header",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "alignItems": "center",
+              "gap": 8,
+              "padding": [
+                4,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "content": "QUEUED",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "letterSpacing": 0.8,
+                  "fill": "$--muted",
+                  "id": "bxXnI"
+                },
+                {
+                  "type": "frame",
+                  "name": "Count",
+                  "layout": "horizontal",
+                  "padding": [
+                    1,
+                    6
+                  ],
+                  "cornerRadius": 4,
+                  "fill": "$--surface-2",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "1",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 11,
+                      "fontWeight": "600",
+                      "fill": "$--text",
+                      "id": "Pd4sz"
+                    }
+                  ],
+                  "id": "EzFJ3"
+                }
+              ],
+              "id": "LV5Dz"
+            },
+            {
+              "type": "frame",
+              "name": "Queued job",
+              "context": "Job waiting for a free runner with matching labels. Here the instance count was just raised to 4, so runner-4 is registering and will pick this job up.",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "gap": 10,
+              "alignItems": "center",
+              "padding": [
+                10,
+                12
+              ],
+              "cornerRadius": 8,
+              "stroke": "$--border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "triangle-alert",
+                  "width": 16,
+                  "height": 16,
+                  "fill": "$--running",
+                  "id": "sptJB"
+                },
+                {
+                  "type": "frame",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "width": "fill_container",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "CI · lint",
+                      "fontFamily": "$--font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "500",
+                      "fill": "$--text",
+                      "id": "Bkz5Z"
+                    },
+                    {
+                      "type": "frame",
+                      "layout": "horizontal",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "elo",
+                          "fontFamily": "$--font-mono",
+                          "fontSize": 11,
+                          "fontWeight": "500",
+                          "fill": "$--text",
+                          "id": "2X0Cc"
+                        },
+                        {
+                          "type": "icon",
+                          "icon": "git-branch",
+                          "width": 12,
+                          "height": 12,
+                          "fill": "$--muted",
+                          "id": "xVXVL"
+                        },
+                        {
+                          "type": "text",
+                          "content": "fix/session-timeout",
+                          "fontFamily": "$--font-mono",
+                          "fontSize": 11,
+                          "fill": "$--muted",
+                          "id": "waqgv"
+                        }
+                      ],
+                      "id": "MxVzx"
+                    }
+                  ],
+                  "id": "eQ5o3"
+                },
+                {
+                  "type": "frame",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "03:41",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "fill": "$--text",
+                      "id": "pip8T"
+                    },
+                    {
+                      "type": "text",
+                      "content": "no runner online",
+                      "fontFamily": "$--font-mono",
+                      "fontSize": 11,
+                      "fill": "$--running",
+                      "id": "XJZc1"
+                    }
+                  ],
+                  "id": "iMY2f"
+                }
+              ],
+              "id": "DBC6H"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "SaOHZ",
+          "name": "Recent",
+          "layout": "vertical",
+          "width": "fill_container",
+          "padding": [
+            0,
+            16,
+            12,
+            16
+          ],
+          "gap": 4,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Section header",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "alignItems": "center",
+              "gap": 8,
+              "padding": [
+                4,
+                0,
+                4,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "content": "RECENT",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "letterSpacing": 0.8,
+                  "fill": "$--muted",
+                  "id": "k6pmE"
+                },
+                {
+                  "type": "frame",
+                  "name": "Spacer",
+                  "width": "fill_container",
+                  "height": 1,
+                  "id": "gt0Lv"
+                },
+                {
+                  "type": "text",
+                  "content": "Today 44 passed · 3 failed",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "bRS4P"
+                }
+              ],
+              "id": "vnA0u"
+            },
+            {
+              "type": "frame",
+              "name": "Recent row",
+              "context": "Finished job. Click opens the run on GitHub; failed rows offer 'Re-run' on hover.",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "gap": 10,
+              "alignItems": "center",
+              "padding": [
+                6,
+                0
+              ],
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "circle-check",
+                  "width": 14,
+                  "height": 14,
+                  "fill": "$--accent",
+                  "id": "4AgIl"
+                },
+                {
+                  "type": "text",
+                  "content": "mtech",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "fill": "$--text",
+                  "id": "5WMiF"
+                },
+                {
+                  "type": "text",
+                  "content": "CI · test",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "width": "fill_container",
+                  "textGrowth": "fixed-width",
+                  "id": "8huNk"
+                },
+                {
+                  "type": "text",
+                  "content": "6m 02s",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "rjZ5e"
+                },
+                {
+                  "type": "text",
+                  "content": "12m ago",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "width": 56,
+                  "textGrowth": "fixed-width",
+                  "textAlign": "right",
+                  "id": "VzeqI"
+                }
+              ],
+              "id": "9YjoS"
+            },
+            {
+              "type": "frame",
+              "name": "Recent row",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "gap": 10,
+              "alignItems": "center",
+              "padding": [
+                6,
+                0
+              ],
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "circle-x",
+                  "width": 14,
+                  "height": 14,
+                  "fill": "$--danger",
+                  "id": "OePlz"
+                },
+                {
+                  "type": "text",
+                  "content": "elo",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "fill": "$--text",
+                  "id": "GvvxY"
+                },
+                {
+                  "type": "text",
+                  "content": "CI · e2e",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "width": "fill_container",
+                  "textGrowth": "fixed-width",
+                  "id": "IIvCK"
+                },
+                {
+                  "type": "text",
+                  "content": "3m 40s",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "4pwKg"
+                },
+                {
+                  "type": "text",
+                  "content": "38m ago",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "width": 56,
+                  "textGrowth": "fixed-width",
+                  "textAlign": "right",
+                  "id": "Ob2wL"
+                }
+              ],
+              "id": "WA3gf"
+            },
+            {
+              "type": "frame",
+              "name": "Recent row",
+              "layout": "horizontal",
+              "width": "fill_container",
+              "gap": 10,
+              "alignItems": "center",
+              "padding": [
+                6,
+                0
+              ],
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "circle-check",
+                  "width": 14,
+                  "height": 14,
+                  "fill": "$--accent",
+                  "id": "S0Voi"
+                },
+                {
+                  "type": "text",
+                  "content": "mtech",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "fill": "$--text",
+                  "id": "JwEXP"
+                },
+                {
+                  "type": "text",
+                  "content": "Release · publish",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "width": "fill_container",
+                  "textGrowth": "fixed-width",
+                  "id": "Sz9M7"
+                },
+                {
+                  "type": "text",
+                  "content": "2m 15s",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "id": "jF9OJ"
+                },
+                {
+                  "type": "text",
+                  "content": "1h ago",
+                  "fontFamily": "$--font-mono",
+                  "fontSize": 11,
+                  "fill": "$--muted",
+                  "width": 56,
+                  "textGrowth": "fixed-width",
+                  "textAlign": "right",
+                  "id": "HEn9a"
+                }
+              ],
+              "id": "DdcSG"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "ubOD8",
+          "name": "Footer",
+          "layout": "horizontal",
+          "width": "fill_container",
+          "padding": [
+            10,
+            16
+          ],
+          "gap": 16,
+          "alignItems": "center",
+          "fill": "$--surface",
+          "stroke": "$--border",
+          "strokeWidth": {
+            "top": 1,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Open GitHub",
+              "context": "Opens github.com/organizations/Mutual-Tecnologia/settings/actions/runners.",
+              "layout": "horizontal",
+              "gap": 6,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "github",
+                  "width": 13,
+                  "height": 13,
+                  "fill": "$--muted",
+                  "id": "AIvaK"
+                },
+                {
+                  "type": "text",
+                  "content": "Runners on GitHub",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "id": "1Hdo7"
+                }
+              ],
+              "id": "x0vsR"
+            },
+            {
+              "type": "frame",
+              "name": "Logs",
+              "context": "Opens the local runner logs folder (_diag) of the selected instance.",
+              "layout": "horizontal",
+              "gap": 6,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "icon": "file-text",
+                  "width": 13,
+                  "height": 13,
+                  "fill": "$--muted",
+                  "id": "T2yfG"
+                },
+                {
+                  "type": "text",
+                  "content": "Logs",
+                  "fontFamily": "$--font-ui",
+                  "fontSize": 12,
+                  "fill": "$--muted",
+                  "id": "KUVA3"
+                }
+              ],
+              "id": "e9ghV"
+            },
+            {
+              "type": "frame",
+              "name": "Spacer",
+              "width": "fill_container",
+              "height": 1,
+              "id": "TEGZ5"
+            },
+            {
+              "type": "text",
+              "name": "Quit",
+              "context": "Quits the tray app. Asks whether to keep runners running in the background (systemd) or stop them.",
+              "content": "Quit",
+              "fontFamily": "$--font-ui",
+              "fontSize": 12,
+              "fill": "$--muted",
+              "id": "Zev1u"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

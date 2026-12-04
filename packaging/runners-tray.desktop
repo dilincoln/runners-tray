@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Runners Tray
+Comment=Org-level GitHub Actions self-hosted runner pool
+Exec=runners-tray
+Icon=network-server
+Terminal=false
+Categories=Development;
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel
