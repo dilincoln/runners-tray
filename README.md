@@ -78,6 +78,7 @@ jobs:
 | --- | --- |
 | **Package** | The first start downloads the latest [`actions/runner`](https://github.com/actions/runner) release to `~/.local/share/runners-tray/pkg/<version>/`. |
 | **Instances** | Each instance is a hardlinked copy in `instances/runner-N/`. It is registered once with `config.sh`, then started with `run.sh` in its own process group. |
+| **Cargo** | Each instance's jobs get their own `CARGO_HOME`, `~/.cache/runners-tray/cargo/runner-N/`. With one shared `~/.cargo`, a job's `rust-cache` save prunes crate sources that another instance, or your own build, is compiling from. |
 | **State** | Starting, idle and busy are read from each runner's log in `~/.local/share/runners-tray/logs/`. |
 | **Stop / Quit** | Every instance gets SIGINT, so jobs end as cancelled instead of hanging. Anything still alive after 15s gets SIGKILL. |
 | **Crashes** | A runner that exits unexpectedly is restarted with exponential backoff. |

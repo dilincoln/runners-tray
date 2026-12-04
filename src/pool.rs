@@ -13,7 +13,7 @@
 //! ("Listening for Jobs", "Running job: …", "Job … completed with result: …"), so
 //! tracking it costs no API calls.
 
-use crate::config::{data_dir, logs_dir, Config, MAX_INSTANCES};
+use crate::config::{cargo_home, data_dir, logs_dir, Config, MAX_INSTANCES};
 use crate::github::Gh;
 use crate::util::{local_midnight, now};
 use std::io::{Read, Seek, SeekFrom};
@@ -434,6 +434,9 @@ impl Supervisor {
 
         let mut cmd = Command::new(dir.join("run.sh"));
         cmd.current_dir(&dir)
+            // `cargo` stays rustup's proxy on PATH; only the registry and git cache move.
+            // An instance's `.env` still wins, as the runner applies it to every job.
+            .env("CARGO_HOME", cargo_home(&slot.name()))
             .stdin(Stdio::null())
             .stdout(out)
             .stderr(err)
