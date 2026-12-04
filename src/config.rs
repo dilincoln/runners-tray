@@ -119,6 +119,16 @@ pub fn logs_dir() -> PathBuf {
     data_dir().join("logs")
 }
 
+/// One Cargo home per instance, `~/.cache/runners-tray/cargo/<instance>`.
+///
+/// Jobs would otherwise share the user's `~/.cargo`. A job that saves its cache with
+/// `Swatinem/rust-cache` prunes the crates *it* did not use from the registry it sees,
+/// without any lock, so with a shared registry it deletes sources another instance (or
+/// the user's own build) is compiling from at that moment.
+pub fn cargo_home(instance: &str) -> PathBuf {
+    xdg("XDG_CACHE_HOME", ".cache").join("runners-tray").join("cargo").join(instance)
+}
+
 pub fn hostname() -> String {
     std::fs::read_to_string("/etc/hostname")
         .ok()

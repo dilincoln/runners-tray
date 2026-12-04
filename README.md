@@ -82,6 +82,7 @@ jobs:
 | --- | --- |
 | **Package** | The first start downloads the latest [`actions/runner`](https://github.com/actions/runner) release to `~/.local/share/runners-tray/pkg/<version>/`. |
 | **Instances** | Each instance is a hardlinked copy in `instances/runner-N/`. It is registered once with `config.sh`, then started with `run.sh` in its own process group. |
+| **Cargo** | Each instance's jobs get their own `CARGO_HOME`, `~/.cache/runners-tray/cargo/runner-N/`. With one shared `~/.cargo`, a job's `rust-cache` save prunes crate sources that another instance, or your own build, is compiling from. |
 | **On demand** | Instances stay registered while stopped, so GitHub keeps a queued job waiting for them. An enabled pool checks the queue every 10s, even with the popover closed. A job counts only if its status is `queued` and our runners carry every label it asks for. The pool then starts one instance per queued job, up to the limit, and stops instances that have been idle for `idle_minutes`. A job waits roughly 10–30s for its runner to start. |
 | **Re-registration** | GitHub deletes runners that have not connected for 14 days, which can happen to standby instances. When a runner reports this, the app registers it again. |
 | **State** | Starting, idle and busy are read from each runner's log in `~/.local/share/runners-tray/logs/`. |
