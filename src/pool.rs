@@ -6,6 +6,11 @@
 //! - `instances/runner-N/.tray.pid`  process group of the instance's `run.sh`
 //! - `logs/runner-N.log`             the instance's console output
 //!
+//! With `on_demand` (the default), a running pool is a standby pool: instances start
+//! only while GitHub has queued jobs they can take (the app feeds the queue size in
+//! with `Cmd::Demand`), and an instance idle for `idle_minutes` stops again. Every
+//! instance stays registered, so GitHub keeps queued jobs waiting for it meanwhile.
+//!
 //! Runners do not depend on the tray app staying alive: their output goes straight to
 //! the log file, which the supervisor tails. When the app restarts (or crashes), it
 //! adopts the instances that are still running instead of killing them, so restarting
@@ -47,6 +52,8 @@ pub struct SlotView {
 #[derive(Debug, Clone, Default)]
 pub struct PoolSnapshot {
     pub running: bool,
+    /// Instances start only when jobs are queued, and stop when idle.
+    pub on_demand: bool,
     pub target: u32,
     pub slots: Vec<SlotView>,
     /// When the pool was last started or stopped.
@@ -70,12 +77,18 @@ impl PoolSnapshot {
     pub fn idle(&self) -> usize {
         self.count(|s| matches!(s, SlotState::Idle))
     }
+    /// Enabled, but no instance is up because nothing is queued.
+    pub fn standby(&self) -> bool {
+        self.running && self.on_demand && self.slots.iter().all(|s| matches!(s.state, SlotState::Offline | SlotState::Failed(_)))
+    }
 }
 
 pub enum Cmd {
     Start,
     Stop,
     SetInstances(u32),
+    /// Queued jobs on GitHub that this pool can take.
+    Demand(u32),
     /// Stop every instance and reply once they are gone (or after a timeout).
     Shutdown(Sender<()>),
 }
@@ -103,6 +116,9 @@ impl Pool {
             tx: tx.clone(),
             slots: (1..=MAX_INSTANCES).map(Slot::new).collect(),
             running: false,
+            on_demand: cfg.on_demand,
+            idle_timeout: Duration::from_secs(u64::from(cfg.idle_minutes.max(1)) * 60),
+            demand: 0,
             target: cfg.instances(),
             changed_at: now(),
             jobs_today: 0,
@@ -200,6 +216,10 @@ struct Slot {
     retiring: bool,
     restart_at: Option<Instant>,
     failures: u32,
+    /// Since when the instance has been listening without a job.
+    idle_since: Option<Instant>,
+    /// GitHub deleted the registration; register again once the process exits.
+    reregister: bool,
 }
 
 impl Slot {
@@ -211,6 +231,8 @@ impl Slot {
             retiring: false,
             restart_at: None,
             failures: 0,
+            idle_since: None,
+            reregister: false,
         }
     }
     fn name(&self) -> String {
@@ -239,6 +261,9 @@ struct Supervisor {
     tx: Sender<Msg>,
     slots: Vec<Slot>,
     running: bool,
+    on_demand: bool,
+    idle_timeout: Duration,
+    demand: u32,
     target: u32,
     changed_at: i64,
     jobs_today: u32,
@@ -347,6 +372,13 @@ impl Supervisor {
                 self.target = n.clamp(1, MAX_INSTANCES);
                 self.reconcile();
             }
+            Msg::Cmd(Cmd::Demand(n)) => {
+                let changed = n != self.demand;
+                self.demand = n;
+                if !self.reconcile() && !changed {
+                    return;
+                }
+            }
             Msg::Cmd(Cmd::Shutdown(reply)) => {
                 self.running = false;
                 self.reconcile();
@@ -371,10 +403,59 @@ impl Supervisor {
         self.publish();
     }
 
-    /// Brings processes in line with `running` and `target`.
-    fn reconcile(&mut self) {
-        for i in 0..self.slots.len() {
-            let wanted = self.running && (i as u32) < self.target;
+    /// Which slots should have a process right now.
+    fn plan(&self) -> Vec<bool> {
+        let n = self.slots.len();
+        let target = (self.target as usize).min(n);
+        let mut want = vec![false; n];
+        if !self.running {
+            return want;
+        }
+        if !self.on_demand {
+            want[..target].fill(true);
+            return want;
+        }
+
+        let busy = self.slots.iter().filter(|s| matches!(s.state, SlotState::Busy { .. })).count();
+        let needed = (busy + self.demand as usize).min(target);
+        let mut kept = 0;
+        // Keep what is up: an instance that just started may be about to take a job
+        // that GitHub still reports as queued.
+        for (i, s) in self.slots.iter().enumerate().take(target) {
+            if s.proc.is_some() && s.state != SlotState::Stopping {
+                want[i] = true;
+                kept += 1;
+            }
+        }
+        // Bring more up, lowest numbers first.
+        for (i, s) in self.slots.iter().enumerate().take(target) {
+            if kept >= needed {
+                break;
+            }
+            if !want[i] && s.restart_at.is_none() && !matches!(s.state, SlotState::Failed(_)) {
+                want[i] = true;
+                kept += 1;
+            }
+        }
+        // Let the surplus go once it has idled long enough, highest numbers first.
+        for i in (0..target).rev() {
+            if kept <= needed {
+                break;
+            }
+            let s = &self.slots[i];
+            if want[i] && s.state == SlotState::Idle && s.idle_since.is_some_and(|t| t.elapsed() >= self.idle_timeout) {
+                want[i] = false;
+                kept -= 1;
+            }
+        }
+        want
+    }
+
+    /// Brings processes in line with the plan. Returns whether anything was done.
+    fn reconcile(&mut self) -> bool {
+        let want = self.plan();
+        let mut acted = false;
+        for (i, &wanted) in want.iter().enumerate() {
             let slot = &mut self.slots[i];
             match (wanted, slot.proc.is_some()) {
                 (true, false) => {
@@ -382,6 +463,7 @@ impl Supervisor {
                         continue;
                     }
                     slot.retiring = false;
+                    acted = true;
                     if slot.configured() {
                         self.start(i);
                     } else {
@@ -393,19 +475,32 @@ impl Supervisor {
                     // Shrinking the pool waits for the job; stopping the pool does not.
                     let busy = matches!(slot.state, SlotState::Busy { .. });
                     if self.running && busy {
+                        acted |= !slot.retiring;
                         slot.retiring = true;
-                    } else {
+                    } else if slot.state != SlotState::Stopping {
+                        acted = true;
                         stop(slot);
                     }
                 }
                 (false, false) => {
                     if matches!(slot.state, SlotState::Failed(_)) && !self.running {
                         slot.state = SlotState::Offline;
+                        acted = true;
                     }
-                    slot.restart_at = None;
+                    if !self.running {
+                        slot.restart_at = None;
+                    }
+                    // Register standby instances ahead of time, so the first queued
+                    // job does not also wait for config.sh.
+                    let standby = self.running && self.on_demand && (i as u32) < self.target;
+                    if standby && slot.state == SlotState::Offline && !slot.configured() {
+                        acted = true;
+                        self.prepare(i);
+                    }
                 }
             }
         }
+        acted
     }
 
     fn prepare(&mut self, i: usize) {
@@ -467,6 +562,7 @@ impl Supervisor {
                 });
                 slot.state = SlotState::Starting;
                 slot.restart_at = None;
+                slot.idle_since = None;
             }
             Err(e) => slot.state = SlotState::Failed(format!("spawn run.sh: {e}")),
         }
@@ -492,15 +588,22 @@ impl Supervisor {
         if text.contains("Listening for Jobs") {
             if slot.state != SlotState::Stopping {
                 slot.state = SlotState::Idle;
+                slot.idle_since = Some(Instant::now());
             }
             slot.failures = 0;
+        } else if text.contains("registration has been deleted") {
+            // GitHub removes runners that have not connected for a while (14 days),
+            // which an on-demand instance can easily reach.
+            slot.reregister = true;
         } else if let Some(job) = text.strip_prefix("Running job: ") {
             if slot.state != SlotState::Stopping {
                 slot.state = SlotState::Busy { job: job.to_string(), since: now() };
+                slot.idle_since = None;
             }
         } else if text.starts_with("Job ") && text.contains(" completed with result: ") {
             if slot.state != SlotState::Stopping {
                 slot.state = SlotState::Idle;
+                slot.idle_since = Some(Instant::now());
             }
             if !replay {
                 let today = local_midnight(now());
@@ -521,8 +624,9 @@ impl Supervisor {
         let mut changed = false;
         for i in 0..self.slots.len() {
             changed |= self.read_log(i, false);
-
-            let wanted = self.running && (i as u32) < self.target;
+        }
+        let want = self.plan();
+        for (i, &wanted) in want.iter().enumerate() {
             let slot = &mut self.slots[i];
 
             if let Some(p) = slot.proc.as_mut() {
@@ -531,7 +635,14 @@ impl Supervisor {
                     slot.proc = None;
                     let _ = std::fs::remove_file(slot.dir().join(".tray.pid"));
                     changed = true;
-                    if requested || !wanted {
+                    if slot.reregister {
+                        slot.reregister = false;
+                        slot.state = SlotState::Offline;
+                        let dir = slot.dir();
+                        for file in [".runner", ".credentials", ".credentials_rsaparams"] {
+                            let _ = std::fs::remove_file(dir.join(file));
+                        }
+                    } else if requested || !wanted {
                         slot.state = SlotState::Offline;
                     } else {
                         // Crashed or lost its registration: retry with backoff.
@@ -547,7 +658,7 @@ impl Supervisor {
             }
 
             if let Some(at) = slot.restart_at {
-                if !wanted {
+                if !self.running {
                     slot.restart_at = None;
                 } else if Instant::now() >= at && slot.proc.is_none() {
                     slot.restart_at = None;
@@ -556,8 +667,8 @@ impl Supervisor {
                 }
             }
         }
-        if changed {
-            self.reconcile();
+        // Idle instances expire with time alone, so on-demand pools reconcile every tick.
+        if self.reconcile() || changed {
             self.publish();
         }
 
@@ -587,6 +698,7 @@ impl Supervisor {
         let shown = self.target.max(highest_alive);
         let snapshot = PoolSnapshot {
             running: self.running,
+            on_demand: self.on_demand,
             target: self.target,
             slots: self
                 .slots
@@ -770,4 +882,114 @@ fn prepare_instance(
         return Err(format!("config.sh failed: {}", last.trim()));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sup(target: u32, demand: u32, on_demand: bool) -> Supervisor {
+        let (tx, _rx) = mpsc::channel();
+        Supervisor {
+            org: "org".into(),
+            prefix: "host".into(),
+            labels: Vec::new(),
+            gh: Arc::new(Gh::new()),
+            tx,
+            slots: (1..=MAX_INSTANCES).map(Slot::new).collect(),
+            running: true,
+            on_demand,
+            idle_timeout: Duration::from_secs(300),
+            demand,
+            target,
+            changed_at: 0,
+            jobs_today: 0,
+            day: 0,
+            note: None,
+            error: None,
+            snap: Arc::new(Mutex::new(PoolSnapshot::default())),
+            notify: Box::new(|| {}),
+            shutdown: None,
+        }
+    }
+
+    /// Gives slot `i` (0-based) a fake live process in `state`.
+    fn live(s: &mut Supervisor, i: usize, state: SlotState) {
+        let slot = &mut s.slots[i];
+        slot.proc = Some(Proc {
+            pgid: 0,
+            child: None,
+            stop_sent: None,
+            log: LogTail { path: PathBuf::new(), pos: 0, partial: String::new() },
+        });
+        if state == SlotState::Idle {
+            slot.idle_since = Some(Instant::now());
+        }
+        slot.state = state;
+    }
+
+    fn wanted(s: &Supervisor) -> Vec<usize> {
+        s.plan().iter().enumerate().filter(|(_, w)| **w).map(|(i, _)| i).collect()
+    }
+
+    fn busy() -> SlotState {
+        SlotState::Busy { job: "job".into(), since: 0 }
+    }
+
+    #[test]
+    fn standby_without_queued_jobs() {
+        assert_eq!(wanted(&sup(4, 0, true)), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn starts_one_instance_per_queued_job_up_to_the_limit() {
+        assert_eq!(wanted(&sup(4, 2, true)), vec![0, 1]);
+        assert_eq!(wanted(&sup(3, 10, true)), vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn busy_instances_count_towards_the_need() {
+        let mut s = sup(4, 1, true);
+        live(&mut s, 2, busy());
+        assert_eq!(wanted(&s), vec![0, 2]);
+    }
+
+    #[test]
+    fn idle_instances_stay_until_the_timeout() {
+        let mut s = sup(4, 0, true);
+        live(&mut s, 0, SlotState::Idle);
+        live(&mut s, 1, busy());
+        assert_eq!(wanted(&s), vec![0, 1]);
+
+        s.slots[0].idle_since = Some(Instant::now() - Duration::from_secs(301));
+        assert_eq!(wanted(&s), vec![1]);
+    }
+
+    #[test]
+    fn expired_idle_instance_stays_while_a_job_needs_it() {
+        let mut s = sup(4, 1, true);
+        live(&mut s, 0, SlotState::Idle);
+        s.slots[0].idle_since = Some(Instant::now() - Duration::from_secs(301));
+        assert_eq!(wanted(&s), vec![0]);
+    }
+
+    #[test]
+    fn failed_slots_are_skipped() {
+        let mut s = sup(4, 1, true);
+        s.slots[0].state = SlotState::Failed("boom".into());
+        assert_eq!(wanted(&s), vec![1]);
+    }
+
+    #[test]
+    fn always_on_keeps_every_instance() {
+        assert_eq!(wanted(&sup(3, 0, false)), vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn stopped_pool_wants_nothing() {
+        let mut s = sup(3, 5, true);
+        s.running = false;
+        live(&mut s, 0, busy());
+        assert_eq!(wanted(&s), Vec::<usize>::new());
+    }
 }

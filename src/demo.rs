@@ -23,6 +23,7 @@ pub fn pool() -> PoolSnapshot {
     };
     PoolSnapshot {
         running: true,
+        on_demand: false,
         target: 6,
         slots: vec![
             busy(1),
@@ -86,6 +87,7 @@ pub fn gh() -> GhSnapshot {
         ],
         today_passed: 44,
         today_failed: 3,
+        demand: 1,
         error: None,
         loaded: true,
     }

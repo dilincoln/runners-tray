@@ -15,8 +15,12 @@ how many jobs run in parallel, and see which jobs are running right now.
 
 - **One pool for the whole org.** Instances register as `<hostname>-N` in your
   organization, and any workflow with `runs-on: self-hosted` can use them.
+- **On demand by default.** The pool waits in standby with no runner process alive and
+  starts instances only when GitHub has a job queued for them. Instances stop again after
+  5 idle minutes. An idle runner takes about 115 MB of RAM, so 8 of them waiting around
+  cost close to 1 GB.
 - **Start / stop** the pool from the popover or the tray menu.
-- **Parallel instances (1–8)** that you change with a stepper. Shrinking the pool waits
+- **Parallel instances (1–8)**, the most that can run at once, set with a stepper. Shrinking the pool waits
   for a busy instance's job to finish before stopping it.
 - **What's running:** for each job, the repo, workflow, branch, current step, progress and
   elapsed time. You also get queued jobs that are waiting for a runner, and recent results
@@ -78,6 +82,8 @@ jobs:
 | --- | --- |
 | **Package** | The first start downloads the latest [`actions/runner`](https://github.com/actions/runner) release to `~/.local/share/runners-tray/pkg/<version>/`. |
 | **Instances** | Each instance is a hardlinked copy in `instances/runner-N/`. It is registered once with `config.sh`, then started with `run.sh` in its own process group. |
+| **On demand** | Instances stay registered while stopped, so GitHub keeps a queued job waiting for them. An enabled pool checks the queue every 10s, even with the popover closed. A job counts only if its status is `queued` and our runners carry every label it asks for. The pool then starts one instance per queued job, up to the limit, and stops instances that have been idle for `idle_minutes`. A job waits roughly 10–30s for its runner to start. |
+| **Re-registration** | GitHub deletes runners that have not connected for 14 days, which can happen to standby instances. When a runner reports this, the app registers it again. |
 | **State** | Starting, idle and busy are read from each runner's log in `~/.local/share/runners-tray/logs/`. |
 | **Stop / Quit** | Every instance gets SIGINT, so jobs end as cancelled instead of hanging. Anything still alive after 15s gets SIGKILL. |
 | **Crashes** | A runner that exits unexpectedly is restarted with exponential backoff. |
@@ -91,9 +97,11 @@ The app reads it at startup, so restart the app after editing it.
 | Key | Default | Description |
 | --- | --- | --- |
 | `org` | `Mutual-Tecnologia` | Organization the runners register to |
-| `instances` | `4` | Instances kept online |
+| `instances` | `4` | Most instances running at once |
 | `name_prefix` | hostname | Runners are named `<prefix>-N` |
 | `labels` | `[]` | Extra labels, besides `self-hosted,linux,x64` |
+| `on_demand` | `true` | Start instances only for queued jobs; `false` keeps every instance online |
+| `idle_minutes` | `5` | How long an on-demand instance waits for another job before stopping |
 | `restore_on_launch` | `true` | Start the pool on launch if it was running at exit |
 | `anchor` | `bottom-right` | Popover corner: `{top,bottom}-{left,right}` |
 | `output` | `""` | Monitor connector (e.g. `DP-3`); empty means KDE's primary monitor |

@@ -198,6 +198,8 @@ pub struct GhSnapshot {
     pub recent: Vec<Finished>,
     pub today_passed: u32,
     pub today_failed: u32,
+    /// Queued jobs whose labels this pool's runners all carry.
+    pub demand: u32,
     pub error: Option<String>,
     pub loaded: bool,
 }
@@ -210,6 +212,8 @@ pub struct Poller {
     org: String,
     /// Runner names of this pool start with `<prefix>-`.
     prefix: String,
+    /// Labels of this pool's runners, lowercase (GitHub compares them case-insensitively).
+    labels: Vec<String>,
     repos: Vec<String>,
     repos_at: i64,
     /// Jobs of completed runs never change, so they are fetched once.
@@ -241,16 +245,45 @@ fn ts(v: &Value, k: &str) -> Option<i64> {
 }
 
 impl Poller {
-    pub fn new(gh: std::sync::Arc<Gh>, org: String, prefix: String) -> Self {
+    pub fn new(gh: std::sync::Arc<Gh>, org: String, prefix: String, extra_labels: &[String]) -> Self {
+        let labels = ["self-hosted", "linux", "x64"]
+            .into_iter()
+            .map(String::from)
+            .chain(extra_labels.iter().map(|l| l.to_lowercase()))
+            .collect();
         Self {
             gh,
             org,
             prefix: format!("{prefix}-"),
+            labels,
             repos: Vec::new(),
             repos_at: 0,
             done_runs: HashMap::new(),
             recent_at: 0,
             last: GhSnapshot::default(),
+        }
+    }
+
+    /// Running and queued jobs only: what the on-demand pool needs while the popover is
+    /// closed. Returns `None` when the poll failed.
+    pub fn poll_active(&mut self) -> Option<GhSnapshot> {
+        let t = now();
+        let result = (|| {
+            if self.repos.is_empty() || t - self.repos_at > REPOS_EVERY {
+                self.refresh_repos()?;
+                self.repos_at = t;
+            }
+            self.refresh_active()
+        })();
+        match result {
+            Ok(()) => {
+                self.last.error = None;
+                Some(self.last.clone())
+            }
+            Err(e) => {
+                self.last.error = Some(e);
+                None
+            }
         }
     }
 
@@ -317,9 +350,17 @@ impl Poller {
         job.get("runner_name").and_then(Value::as_str).is_some_and(|n| n.starts_with(&self.prefix))
     }
 
+    /// A runner takes a job only if it carries every label the job asks for.
+    fn can_take(&self, job: &Value) -> bool {
+        job.get("labels")
+            .and_then(Value::as_array)
+            .is_some_and(|l| l.iter().filter_map(Value::as_str).all(|x| self.labels.contains(&x.to_lowercase())))
+    }
+
     fn refresh_active(&mut self) -> Result<(), String> {
         let mut running = Vec::new();
         let mut queued = Vec::new();
+        let mut demand = 0;
         let mut seen = HashSet::new();
 
         let lists: Vec<(&String, &str)> = self
@@ -354,6 +395,10 @@ impl Poller {
                 if st == "in_progress" && self.ours(&job) {
                     running.push(self.to_job(repo, &workflow, &job));
                 } else if (st == "queued" || st == "waiting") && self_hosted {
+                    // "waiting" jobs wait for an environment approval, not for a runner.
+                    if st == "queued" && self.can_take(&job) {
+                        demand += 1;
+                    }
                     queued.push(self.to_job(repo, &workflow, &job));
                 }
             }
@@ -362,6 +407,7 @@ impl Poller {
         queued.sort_by_key(|j| j.since);
         self.last.running = running;
         self.last.queued = queued;
+        self.last.demand = demand;
         Ok(())
     }
 

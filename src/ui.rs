@@ -40,6 +40,11 @@ const STATUS_ROW_H: f32 = 65.0;
 const SLOT_H: f32 = 28.0;
 const SLOT_GAP: f32 = 6.0;
 const SLOTS_PER_ROW: usize = 3;
+/// Width of the slot grid: the popover minus its 16px side padding and the card's 14px.
+const SLOT_ROW_W: f32 = WIDTH - 2. * 16. - 2. * 14.;
+/// Fixed cell width. With `flex_1`, taffy sizes a row that mixes chips and empty fillers
+/// unevenly, so the last row would not line up with the full rows above it.
+const SLOT_W: f32 = (SLOT_ROW_W - (SLOTS_PER_ROW as f32 - 1.) * SLOT_GAP) / SLOTS_PER_ROW as f32;
 const SECTION_HEAD_H: f32 = 24.0; // with a count chip
 const SECTION_HEAD_PLAIN_H: f32 = 22.0; // without one
 const JOB_H: f32 = 83.0;
@@ -333,7 +338,13 @@ fn control_card(m: &Model, model: &Entity<Model>) -> impl IntoElement {
     let p = &m.pool_snap;
     let t = now();
 
-    let (title, subtitle) = if p.running {
+    let (title, subtitle) = if p.standby() {
+        let sub = p.note.clone().unwrap_or_else(|| {
+            let s = if p.jobs_today == 1 { "" } else { "s" };
+            format!("Starts when a job is queued · {} job{s} today", p.jobs_today)
+        });
+        ("Standby", sub)
+    } else if p.running {
         let sub = p.note.clone().unwrap_or_else(|| {
             let s = if p.jobs_today == 1 { "" } else { "s" };
             format!("Up for {} · {} job{s} today", uptime(t - p.changed_at), p.jobs_today)
@@ -343,7 +354,9 @@ fn control_card(m: &Model, model: &Entity<Model>) -> impl IntoElement {
         ("Stopped", format!("Since {} · jobs wait on GitHub", local_hhmm(p.changed_at)))
     };
 
-    let status_dot = if p.running {
+    let status_dot = if p.standby() {
+        dot(8., with_alpha(accent(), 0x99))
+    } else if p.running {
         dot(8., accent()).shadow(vec![BoxShadow {
             color: with_alpha(rgb(0x5FE4A0).into(), 0x66),
             offset: point(px(0.), px(0.)),
@@ -440,7 +453,7 @@ fn control_card(m: &Model, model: &Entity<Model>) -> impl IntoElement {
         (busy, "busy", amber()),
         (idle, "idle", accent()),
         (starting, "starting", muted()),
-        (offline, "offline", muted()),
+        (offline, if p.running && p.on_demand { "standby" } else { "offline" }, muted()),
     ] {
         if n > 0 {
             legend = legend.child(
@@ -530,7 +543,7 @@ fn slot_grid(m: &Model) -> impl IntoElement {
             .flex()
             .gap(px(SLOT_GAP))
             .children(row.iter().map(|s| slot_chip(s, m).into_any_element()))
-            .children((0..fillers).map(|_| div().flex_1().min_w_0().h(px(SLOT_H)).into_any_element()))
+            .children((0..fillers).map(|_| div().flex_none().w(px(SLOT_W)).h(px(SLOT_H)).into_any_element()))
     });
     div().flex().flex_col().gap(px(SLOT_GAP)).children(rows)
 }
@@ -565,8 +578,8 @@ fn slot_chip(s: &SlotView, m: &Model) -> impl IntoElement {
 
     div()
         .id(("slot", s.index as usize))
-        .flex_1()
-        .min_w_0()
+        .flex_none()
+        .w(px(SLOT_W))
         .h(px(SLOT_H))
         .px(px(6.))
         .flex()
@@ -622,11 +635,26 @@ fn running_section(
     let p = &m.pool_snap;
 
     if g.running.is_empty() {
-        let (icon_name, title, line1, line2) = if p.running {
+        let (icon_name, title, line1, line2) = if p.standby() {
+            (
+                "hourglass",
+                "Standing by".to_string(),
+                format!("Up to {} instances start when a job is queued.", p.target),
+                {
+                    let n = m.cfg.idle_minutes.max(1);
+                    format!("Idle ones stop again after {n} minute{}.", if n == 1 { "" } else { "s" })
+                },
+            )
+        } else if p.running {
             (
                 "hourglass",
                 "Waiting for jobs".to_string(),
-                format!("{} instances are listening on {}.", p.target, m.cfg.org),
+                {
+                    // Only the instances that are up: an on-demand pool may run fewer.
+                    let n = p.idle() + p.busy();
+                    let s = if n == 1 { " is" } else { "s are" };
+                    format!("{n} instance{s} listening on {}.", m.cfg.org)
+                },
                 "New jobs show up here as soon as one is picked up.".to_string(),
             )
         } else {

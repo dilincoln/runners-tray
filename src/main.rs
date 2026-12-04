@@ -15,6 +15,7 @@ use gpui_kit::*;
 use ksni::blocking::TrayMethods as _;
 use pool::{Cmd, Pool, PoolSnapshot};
 use std::borrow::Cow;
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use sys::{SysSampler, SysStats};
@@ -109,7 +110,9 @@ impl Model {
         } else {
             Mood::Idle
         };
-        let summary = if snap.running {
+        let summary = if snap.standby() {
+            format!("Standby · starts when a job is queued · {} jobs today", snap.jobs_today)
+        } else if snap.running {
             format!("{} of {} busy · {} jobs today", snap.busy(), snap.target, snap.jobs_today)
         } else {
             "Stopped".to_string()
@@ -132,6 +135,10 @@ impl Model {
         self.cfg.was_running = running;
         self.cfg.save();
         self.pool.send(if running { Cmd::Start } else { Cmd::Stop });
+        if running {
+            // Look at the queue now rather than at the next background check.
+            let _ = self.gh_req.send(false);
+        }
     }
 
     pub fn set_instances(&mut self, n: u32) {
@@ -292,6 +299,9 @@ fn popover_options(cfg: &Config, height: f32, cx: &App) -> WindowOptions {
 
 /// Geist and Geist Mono ship inside the binary (SIL OFL, see assets/fonts/OFL.txt), so
 /// the popover matches the prototype whether or not they are installed.
+/// How often an on-demand pool checks GitHub's queue while the popover is closed.
+const QUEUE_POLL: Duration = Duration::from_secs(10);
+
 const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/Geist-Regular.ttf"),
     include_bytes!("../assets/fonts/Geist-Medium.ttf"),
@@ -340,31 +350,57 @@ fn main() {
             }))
         };
 
-        // GitHub polling thread: blocking HTTP stays off the UI thread. It only works
-        // when asked, and the UI only asks while the popover is open.
+        // GitHub polling thread: blocking HTTP stays off the UI thread. The UI asks for a
+        // full poll while the popover is open. An on-demand pool also needs to know about
+        // queued jobs while it is closed, so then the thread checks the queue on its own
+        // every QUEUE_POLL (mostly `304 Not Modified`, which costs no rate limit).
         let (gh_req, gh_rx) = std::sync::mpsc::channel::<bool>();
         {
-            let mut poller = Poller::new(gh.clone(), cfg.org.clone(), cfg.name_prefix.clone());
+            let mut poller = Poller::new(gh.clone(), cfg.org.clone(), cfg.name_prefix.clone(), &cfg.labels);
             let ev_tx = ev_tx.clone();
+            let pool = pool.clone();
+            let debug = std::env::var_os("RT_DEBUG").is_some();
             std::thread::Builder::new()
                 .name("github".into())
-                .spawn(move || {
-                    while let Ok(mut force) = gh_rx.recv() {
-                        // Collapse requests that piled up during a slow poll.
-                        while let Ok(f) = gh_rx.try_recv() {
-                            force |= f;
-                        }
-                        let started = Instant::now();
-                        poller.poll(force, |snap| {
-                            if std::env::var_os("RT_DEBUG").is_some() {
-                                eprintln!(
-                                    "gh: {:?} running={} queued={} recent={} loaded={} err={:?}",
-                                    started.elapsed(), snap.running.len(), snap.queued.len(),
-                                    snap.recent.len(), snap.loaded, snap.error
-                                );
+                .spawn(move || loop {
+                    let full = match gh_rx.recv_timeout(QUEUE_POLL) {
+                        Ok(force) => Some(force),
+                        Err(RecvTimeoutError::Timeout) => None,
+                        Err(RecvTimeoutError::Disconnected) => return,
+                    };
+                    let snap = pool.snapshot();
+                    let watch_queue = snap.running && snap.on_demand;
+                    let started = Instant::now();
+                    match full {
+                        Some(mut force) => {
+                            // Collapse requests that piled up during a slow poll.
+                            while let Ok(f) = gh_rx.try_recv() {
+                                force |= f;
                             }
-                            let _ = ev_tx.send_blocking(AppEvent::Gh(snap));
-                        });
+                            poller.poll(force, |snap| {
+                                if debug {
+                                    eprintln!(
+                                        "gh: {:?} running={} queued={} demand={} recent={} loaded={} err={:?}",
+                                        started.elapsed(), snap.running.len(), snap.queued.len(), snap.demand,
+                                        snap.recent.len(), snap.loaded, snap.error
+                                    );
+                                }
+                                if watch_queue && snap.error.is_none() {
+                                    pool.send(Cmd::Demand(snap.demand));
+                                }
+                                let _ = ev_tx.send_blocking(AppEvent::Gh(snap));
+                            });
+                        }
+                        None if watch_queue => {
+                            if let Some(snap) = poller.poll_active() {
+                                if debug {
+                                    eprintln!("gh queue: {:?} demand={}", started.elapsed(), snap.demand);
+                                }
+                                pool.send(Cmd::Demand(snap.demand));
+                                let _ = ev_tx.send_blocking(AppEvent::Gh(snap));
+                            }
+                        }
+                        None => {}
                     }
                 })
                 .expect("spawn github thread");

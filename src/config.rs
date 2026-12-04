@@ -14,6 +14,11 @@ pub struct Config {
     pub name_prefix: String,
     /// Extra labels, on top of GitHub's default `self-hosted,linux,x64`.
     pub labels: Vec<String>,
+    /// Keep instances stopped until GitHub has a job queued for them, and stop them
+    /// again after `idle_minutes` without work. Off: every instance stays online.
+    pub on_demand: bool,
+    /// How long an on-demand instance waits for another job before it stops.
+    pub idle_minutes: u32,
     /// Restore the pool's last running state when the app starts.
     pub restore_on_launch: bool,
     /// Whether the pool was running when the app last exited.
@@ -38,6 +43,8 @@ impl Default for Config {
             instances: 4,
             name_prefix: hostname(),
             labels: Vec::new(),
+            on_demand: true,
+            idle_minutes: 5,
             restore_on_launch: true,
             was_running: false,
             anchor: "bottom-right".into(),
