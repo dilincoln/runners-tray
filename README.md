@@ -25,6 +25,8 @@ how many jobs run in parallel, and see which jobs are running right now.
 - **What's running:** for each job, the repo, workflow, branch, current step, progress and
   elapsed time. You also get queued jobs that are waiting for a runner, and recent results
   with today's pass/fail count.
+- **Toasts** in the screen corner when a workflow run that uses the pool starts, passes
+  or fails. Click one to open the run on GitHub. The bell in the header mutes them.
 - **Runners outlive the app.** If the app crashes or restarts, it adopts the runners that
   are still running instead of starting duplicates, so a restart never cancels a job.
 - **Lightweight.**
@@ -85,6 +87,7 @@ jobs:
 | **Cargo** | Each instance's jobs get their own `CARGO_HOME`, `~/.cache/runners-tray/cargo/runner-N/`. With one shared `~/.cargo`, a job's `rust-cache` save prunes crate sources that another instance, or your own build, is compiling from. |
 | **On demand** | Instances stay registered while stopped, so GitHub keeps a queued job waiting for them. An enabled pool checks the queue every 10s, even with the popover closed. A job counts only if its status is `queued` and our runners carry every label it asks for. The pool then starts one instance per queued job, up to the limit, and stops instances that have been idle for `idle_minutes`. A job waits roughly 10–30s for its runner to start. |
 | **Re-registration** | GitHub deletes runners that have not connected for 14 days, which can happen to standby instances. When a runner reports this, the app registers it again. |
+| **Toasts** | A run counts when one of its jobs runs on, or can run on, this pool. While the pool is enabled, the app checks GitHub every 10s for runs that appear or disappear. A run that disappears costs one request to read its conclusion. Runs already active when the app starts, or that happen during a gap in polling, are not announced. Toasts stay 5s, then slide out to the left. They pause on hover and wait while the popover is open. |
 | **State** | Starting, idle and busy are read from each runner's log in `~/.local/share/runners-tray/logs/`. |
 | **Stop / Quit** | Every instance gets SIGINT, so jobs end as cancelled instead of hanging. Anything still alive after 15s gets SIGKILL. |
 | **Crashes** | A runner that exits unexpectedly is restarted with exponential backoff. |
@@ -103,6 +106,7 @@ The app reads it at startup, so restart the app after editing it.
 | `labels` | `[]` | Extra labels, besides `self-hosted,linux,x64` |
 | `on_demand` | `true` | Start instances only for queued jobs; `false` keeps every instance online |
 | `idle_minutes` | `5` | How long an on-demand instance waits for another job before stopping |
+| `notifications` | `true` | Toasts for runs that start and finish; the bell toggles it |
 | `restore_on_launch` | `true` | Start the pool on launch if it was running at exit |
 | `anchor` | `bottom-right` | Popover corner: `{top,bottom}-{left,right}` |
 | `output` | `""` | Monitor connector (e.g. `DP-3`); empty means KDE's primary monitor |
@@ -119,7 +123,7 @@ RT_DEMO=1 cargo run          # the prototype's sample data; the pool and GitHub 
 
 | Variable | Effect |
 | --- | --- |
-| `RT_DEMO=1` | Shows sample data, for UI work and screenshots |
+| `RT_DEMO=1` | Shows sample data and sample toasts, for UI work and screenshots |
 | `RT_DEBUG=1` | Logs every GitHub poll (duration, counts, errors) |
 | `RT_KEEP_OPEN=1` | Keeps the popover open when it loses focus |
 

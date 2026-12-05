@@ -19,6 +19,8 @@ pub struct Config {
     pub on_demand: bool,
     /// How long an on-demand instance waits for another job before it stops.
     pub idle_minutes: u32,
+    /// Show a toast when a workflow run that uses the pool starts or finishes.
+    pub notifications: bool,
     /// Restore the pool's last running state when the app starts.
     pub restore_on_launch: bool,
     /// Whether the pool was running when the app last exited.
@@ -45,6 +47,7 @@ impl Default for Config {
             labels: Vec::new(),
             on_demand: true,
             idle_minutes: 5,
+            notifications: true,
             restore_on_launch: true,
             was_running: false,
             anchor: "bottom-right".into(),

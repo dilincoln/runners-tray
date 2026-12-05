@@ -1,7 +1,7 @@
 //! `RT_DEMO=1`: the prototype's sample data, to compare the popover against
 //! `prototype.plm` without real runners or jobs. The pool and GitHub are not touched.
 
-use crate::github::{Finished, GhSnapshot, Job};
+use crate::github::{Finished, GhSnapshot, Job, Outcome, RunEvent, RunNote};
 use crate::pool::{PoolSnapshot, SlotState, SlotView};
 use crate::sys::SysStats;
 use crate::util::now;
@@ -39,6 +39,21 @@ pub fn pool() -> PoolSnapshot {
         note: None,
         error: None,
     }
+}
+
+/// One toast of each kind, oldest first.
+pub fn run_events() -> Vec<RunEvent> {
+    let note = |repo: &str, workflow: &str, branch: &str| RunNote {
+        repo: repo.into(),
+        workflow: workflow.into(),
+        branch: branch.into(),
+        html_url: "https://github.com".into(),
+    };
+    vec![
+        RunEvent::Finished(note("mtech", "CI", "feat/billing-export"), Outcome::Success, Some(362)),
+        RunEvent::Finished(note("elo", "Rust", "fix/session-timeout"), Outcome::Failure, Some(147)),
+        RunEvent::Started(note("elo", "CI", "main")),
+    ]
 }
 
 pub fn gh() -> GhSnapshot {

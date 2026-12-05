@@ -8,7 +8,7 @@ mod ui;
 mod util;
 
 use config::Config;
-use github::{Gh, GhSnapshot, Poller};
+use github::{Gh, GhSnapshot, Poller, RunEvent};
 use gpui_kit::component::theme::{Theme, ThemeMode};
 use gpui_kit::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
 use gpui_kit::*;
@@ -16,6 +16,7 @@ use ksni::blocking::TrayMethods as _;
 use pool::{Cmd, Pool, PoolSnapshot};
 use std::borrow::Cow;
 use std::sync::mpsc::RecvTimeoutError;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use sys::{SysSampler, SysStats};
@@ -35,7 +36,7 @@ macro_rules! icons {
 icons!(
     "server", "refresh-cw", "settings", "square", "play", "minus", "plus", "loader-circle",
     "circle", "git-branch", "hourglass", "triangle-alert", "circle-check", "circle-x", "github",
-    "file-text", "pause",
+    "file-text", "pause", "bell", "bell-off", "x",
 );
 
 impl AssetSource for Assets {
@@ -55,6 +56,7 @@ impl AssetSource for Assets {
 pub enum AppEvent {
     Pool,
     Gh(GhSnapshot),
+    Run(RunEvent),
 }
 
 /// App-wide state; the popover view renders from it.
@@ -73,7 +75,18 @@ pub struct Model {
     /// When the popover last closed by losing focus; a tray click right after that is the
     /// same click that took the focus away, and must not reopen it.
     closed_at: Option<Instant>,
+    /// Newest last.
+    pub toasts: Vec<ui::Toast>,
+    /// The pointer is over the toast stack: their timers pause, as in Sonner.
+    pub toast_hover: bool,
+    toast_window: Option<AnyWindowHandle>,
+    toast_ticking: bool,
+    next_toast: u64,
+    /// Shared with the GitHub thread, which watches runs in the background while set.
+    notify: Arc<AtomicBool>,
 }
+
+const TOAST_TICK: Duration = Duration::from_millis(200);
 
 impl Model {
     fn on_event(&mut self, ev: AppEvent, cx: &mut Context<Self>) {
@@ -86,6 +99,11 @@ impl Model {
                 self.update_tray();
             }
             AppEvent::Gh(snap) => self.gh = snap,
+            AppEvent::Run(ev) => {
+                if self.cfg.notifications {
+                    self.push_toast(ev, cx);
+                }
+            }
         }
         cx.notify();
     }
@@ -160,6 +178,8 @@ impl Model {
     }
 
     pub fn quit(&mut self, cx: &mut Context<Self>) {
+        self.toasts.clear();
+        self.close_toasts(cx);
         self.close_window(cx);
         if let Some(tray) = self.tray.take() {
             tray.shutdown().wait();
@@ -170,14 +190,129 @@ impl Model {
         cx.quit();
     }
 
-    pub fn note_focus_lost(&mut self) {
-        self.closed_at = Some(Instant::now());
-        self.window = None;
+    pub fn toggle_notifications(&mut self, cx: &mut Context<Self>) {
+        self.cfg.notifications = !self.cfg.notifications;
+        self.cfg.save();
+        self.notify.store(self.cfg.notifications, Ordering::Relaxed);
+        if !self.cfg.notifications {
+            self.toasts.clear();
+            self.close_toasts(cx);
+        }
+        cx.notify();
     }
 
-    fn close_window(&mut self, cx: &mut App) {
+    fn push_toast(&mut self, ev: RunEvent, cx: &mut Context<Self>) {
+        self.next_toast += 1;
+        self.toasts.push(ui::Toast::new(self.next_toast, ev));
+        let excess = self.toasts.len().saturating_sub(ui::TOASTS_SHOWN);
+        self.toasts.drain(..excess);
+        if !self.window_open(cx) {
+            self.open_toasts(cx);
+        }
+        self.start_toast_timer(cx);
+        cx.notify();
+    }
+
+    /// Starts the toast's exit animation; the timer removes it when that ends.
+    pub fn dismiss_toast(&mut self, id: u64, cx: &mut Context<Self>) {
+        if let Some(t) = self.toasts.iter_mut().find(|t| t.id == id && t.leaving.is_none()) {
+            t.leaving = Some(ui::TOAST_EXIT);
+            cx.notify();
+        }
+    }
+
+    fn open_toasts(&mut self, cx: &mut Context<Self>) {
+        let open = self.toast_window.is_some_and(|w| cx.windows().iter().any(|x| x.window_id() == w.window_id()));
+        if open {
+            return;
+        }
+        let options = toast_options(&self.cfg, ui::toast_window_h(self.toasts.len()), cx);
+        let model = cx.entity();
+        // Deferred for the same reason as the popover: the first frame reads this model.
+        cx.defer(move |cx| {
+            let view_model = model.clone();
+            match cx.open_window(options, |_, cx| cx.new(|cx| ui::ToastStack::new(view_model, cx))) {
+                Ok(handle) => model.update(cx, |m, _| m.toast_window = Some(handle.into())),
+                Err(e) => eprintln!("could not open the toasts: {e:#}"),
+            }
+        });
+    }
+
+    fn close_toasts(&mut self, cx: &mut App) {
+        self.toast_hover = false;
+        if let Some(w) = self.toast_window.take() {
+            let _ = w.update(cx, |_, window, _| window.remove_window());
+        }
+    }
+
+    /// Counts the toasts down while any are shown; stops with the last one.
+    fn start_toast_timer(&mut self, cx: &mut Context<Self>) {
+        if self.toast_ticking {
+            return;
+        }
+        self.toast_ticking = true;
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(TOAST_TICK).await;
+            let more = this.update(cx, |m, cx| m.tick_toasts(cx)).unwrap_or(false);
+            if !more {
+                break;
+            }
+        })
+        .detach();
+    }
+
+    fn tick_toasts(&mut self, cx: &mut Context<Self>) -> bool {
+        let mut changed = false;
+        // Exit animations always finish.
+        for t in &mut self.toasts {
+            if let Some(left) = &mut t.leaving {
+                *left = left.saturating_sub(TOAST_TICK);
+            }
+        }
+        let before = self.toasts.len();
+        self.toasts.retain(|t| t.leaving.is_none_or(|left| !left.is_zero()));
+        changed |= self.toasts.len() != before;
+        // The countdown pauses while hovered, and while hidden behind the open popover.
+        if !self.toast_hover && !self.window_open(cx) {
+            for t in self.toasts.iter_mut().filter(|t| t.leaving.is_none()) {
+                t.remaining = t.remaining.saturating_sub(TOAST_TICK);
+                if t.remaining.is_zero() {
+                    t.leaving = Some(ui::TOAST_EXIT);
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            cx.notify();
+        }
+        if self.toasts.is_empty() {
+            self.close_toasts(cx);
+            self.toast_ticking = false;
+            return false;
+        }
+        true
+    }
+
+    pub fn note_focus_lost(&mut self, cx: &mut Context<Self>) {
+        self.closed_at = Some(Instant::now());
+        self.window = None;
+        self.move_toasts(false, cx);
+    }
+
+    fn close_window(&mut self, cx: &mut Context<Self>) {
         if let Some(w) = self.window.take() {
             let _ = w.update(cx, |_, window, _| window.remove_window());
+            self.move_toasts(false, cx);
+        }
+    }
+
+    /// Toasts wait while the popover is open, which already shows the same runs:
+    /// opening another surface then would take the focus away and close the popover.
+    fn move_toasts(&mut self, popover_open: bool, cx: &mut Context<Self>) {
+        if popover_open {
+            self.close_toasts(cx);
+        } else if !self.toasts.is_empty() {
+            self.open_toasts(cx);
         }
     }
 
@@ -192,6 +327,7 @@ impl Model {
         self.sample_sys();
         let _ = self.gh_req.send(false);
 
+        self.move_toasts(true, cx);
         let model = cx.entity();
         let height = ui::desired_height(self);
         let options = popover_options(&self.cfg, height, cx);
@@ -240,8 +376,18 @@ fn pick_display(cfg: &Config, cx: &App) -> Option<std::rc::Rc<dyn PlatformDispla
 }
 
 fn popover_options(cfg: &Config, height: f32, cx: &App) -> WindowOptions {
-    let size = size(px(ui::WIDTH), px(height));
-    let margin = px(cfg.margin);
+    corner_window(cfg, size(px(ui::WIDTH), px(height)), cfg.margin, cfg.margin, true, cx)
+}
+
+/// The toast stack sits in the popover's corner and never takes the keyboard.
+fn toast_options(cfg: &Config, height: f32, cx: &App) -> WindowOptions {
+    corner_window(cfg, size(px(ui::TOAST_WINDOW_W), px(height)), cfg.margin, cfg.margin, false, cx)
+}
+
+/// A window in the configured screen corner, `side` px from the side edge and
+/// `vertical` px from the top or bottom edge. `interactive` windows take the keyboard.
+fn corner_window(cfg: &Config, size: Size<Pixels>, side: f32, vertical: f32, interactive: bool, cx: &App) -> WindowOptions {
+    let (side, vertical) = (px(side), px(vertical));
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
 
     let kind = if wayland {
@@ -249,13 +395,17 @@ fn popover_options(cfg: &Config, height: f32, cx: &App) -> WindowOptions {
         anchor |= if cfg.anchor.starts_with("top") { Anchor::TOP } else { Anchor::BOTTOM };
         anchor |= if cfg.anchor.ends_with("left") { Anchor::LEFT } else { Anchor::RIGHT };
         WindowKind::LayerShell(LayerShellOptions {
-            namespace: "runners-tray".into(),
+            namespace: if interactive { "runners-tray" } else { "runners-tray-toasts" }.into(),
             layer: Layer::Overlay,
             anchor,
             exclusive_zone: None,
             exclusive_edge: None,
-            margin: Some((margin, margin, margin, margin)),
-            keyboard_interactivity: KeyboardInteractivity::OnDemand,
+            margin: Some((vertical, side, vertical, side)),
+            keyboard_interactivity: if interactive {
+                KeyboardInteractivity::OnDemand
+            } else {
+                KeyboardInteractivity::None
+            },
         })
     } else {
         WindowKind::PopUp
@@ -268,14 +418,14 @@ fn popover_options(cfg: &Config, height: f32, cx: &App) -> WindowOptions {
         .map(|d| {
             let b = d.bounds();
             let x = if cfg.anchor.ends_with("left") {
-                b.origin.x + margin
+                b.origin.x + side
             } else {
-                b.origin.x + b.size.width - size.width - margin
+                b.origin.x + b.size.width - size.width - side
             };
             let y = if cfg.anchor.starts_with("top") {
-                b.origin.y + margin
+                b.origin.y + vertical
             } else {
-                b.origin.y + b.size.height - size.height - margin - px(40.)
+                b.origin.y + b.size.height - size.height - vertical - px(40.)
             };
             point(x, y)
         })
@@ -284,7 +434,7 @@ fn popover_options(cfg: &Config, height: f32, cx: &App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds { origin, size })),
         titlebar: None,
-        focus: true,
+        focus: interactive,
         show: true,
         kind,
         is_movable: false,
@@ -355,10 +505,12 @@ fn main() {
         // queued jobs while it is closed, so then the thread checks the queue on its own
         // every QUEUE_POLL (mostly `304 Not Modified`, which costs no rate limit).
         let (gh_req, gh_rx) = std::sync::mpsc::channel::<bool>();
+        let notify = Arc::new(AtomicBool::new(cfg.notifications));
         {
             let mut poller = Poller::new(gh.clone(), cfg.org.clone(), cfg.name_prefix.clone(), &cfg.labels);
             let ev_tx = ev_tx.clone();
             let pool = pool.clone();
+            let notify = notify.clone();
             let debug = std::env::var_os("RT_DEBUG").is_some();
             std::thread::Builder::new()
                 .name("github".into())
@@ -370,6 +522,19 @@ fn main() {
                     };
                     let snap = pool.snapshot();
                     let watch_queue = snap.running && snap.on_demand;
+                    // Runs only use the pool while it is enabled, so there is nothing to
+                    // announce while it is stopped.
+                    let watch_runs = snap.running && notify.load(Ordering::Relaxed);
+                    let send_runs = |poller: &mut Poller| {
+                        for ev in poller.take_events() {
+                            if debug {
+                                eprintln!("gh run event: {ev:?}");
+                            }
+                            if watch_runs {
+                                let _ = ev_tx.send_blocking(AppEvent::Run(ev));
+                            }
+                        }
+                    };
                     let started = Instant::now();
                     match full {
                         Some(mut force) => {
@@ -390,15 +555,19 @@ fn main() {
                                 }
                                 let _ = ev_tx.send_blocking(AppEvent::Gh(snap));
                             });
+                            send_runs(&mut poller);
                         }
-                        None if watch_queue => {
+                        None if watch_queue || watch_runs => {
                             if let Some(snap) = poller.poll_active() {
                                 if debug {
                                     eprintln!("gh queue: {:?} demand={}", started.elapsed(), snap.demand);
                                 }
-                                pool.send(Cmd::Demand(snap.demand));
+                                if watch_queue {
+                                    pool.send(Cmd::Demand(snap.demand));
+                                }
                                 let _ = ev_tx.send_blocking(AppEvent::Gh(snap));
                             }
+                            send_runs(&mut poller);
                         }
                         None => {}
                     }
@@ -434,6 +603,12 @@ fn main() {
             tray,
             window: None,
             closed_at: None,
+            toasts: Vec::new(),
+            toast_hover: false,
+            toast_window: None,
+            toast_ticking: false,
+            next_toast: 0,
+            notify: notify.clone(),
         });
 
         cx.spawn({
@@ -489,6 +664,15 @@ fn main() {
                 m.pool_snap = demo::pool();
                 m.gh = demo::gh();
                 m.cfg.instances = m.pool_snap.target;
+                if m.cfg.notifications {
+                    for ev in demo::run_events() {
+                        m.push_toast(ev, cx);
+                    }
+                    // RT_KEEP_OPEN: long enough to look at.
+                    for t in m.toasts.iter_mut().filter(|_| std::env::var_os("RT_KEEP_OPEN").is_some()) {
+                        t.remaining = Duration::from_secs(120);
+                    }
+                }
             } else {
                 m.pool_snap = m.pool.snapshot();
             }

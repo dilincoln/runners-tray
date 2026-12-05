@@ -5,7 +5,7 @@
 //! Text line heights mirror the prototype's `line-height: normal` for Geist, which
 //! measures `round(size * 1.3)`.
 
-use crate::github::{Finished, Job};
+use crate::github::{Finished, Job, Outcome, RunEvent};
 use crate::pool::{SlotState, SlotView};
 use crate::util::{ago, clock, duration, local_hhmm, now, uptime};
 use crate::Model;
@@ -175,7 +175,7 @@ impl Popover {
             if window.is_window_active() {
                 this.was_active = true;
             } else if this.was_active && std::env::var_os("RT_KEEP_OPEN").is_none() {
-                this.model.update(cx, |m, _| m.note_focus_lost());
+                this.model.update(cx, |m, cx| m.note_focus_lost(cx));
                 window.remove_window();
             }
         })
@@ -187,7 +187,7 @@ impl Popover {
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.model.update(cx, |m, _| m.note_focus_lost());
+        self.model.update(cx, |m, cx| m.note_focus_lost(cx));
         window.remove_window();
     }
 }
@@ -286,7 +286,17 @@ fn header(m: &Model, model: &Entity<Model>) -> impl IntoElement {
         .child(
             div()
                 .flex()
-                .gap(px(4.))
+                .child({
+                    let model = model.clone();
+                    let (name, tip) = if m.cfg.notifications {
+                        ("bell", "Mute notifications")
+                    } else {
+                        ("bell-off", "Turn notifications on")
+                    };
+                    icon_button("notifications", name, tip, move |_, cx| {
+                        model.update(cx, |m, cx| m.toggle_notifications(cx))
+                    })
+                })
                 .child(icon_button("refresh", "refresh-cw", "Refresh", move |_, cx| model.read(cx).refresh()))
                 .child(icon_button("settings", "settings", "Settings", |_, _| {
                     open_path(&crate::config::config_file())
@@ -996,4 +1006,221 @@ fn footer(m: &Model, model: &Entity<Model>) -> impl IntoElement {
                 .child("Quit")
                 .on_click(move |_, _, cx| model.update(cx, |m, cx| m.quit(cx))),
         )
+}
+
+// ---------------------------------------------------------------------------
+// Toasts: run started / finished, in their own window so they show with the
+// popover closed. Styled after shadcn's Sonner.
+
+pub const TOASTS_SHOWN: usize = 3;
+const TOAST_W: f32 = 356.0;
+const TOAST_H: f32 = 64.0;
+const TOAST_GAP: f32 = 8.0;
+pub const TOAST_WINDOW_W: f32 = TOAST_W;
+/// How long a toast stays on screen (paused while hovered).
+const TOAST_SHOWN_FOR: Duration = Duration::from_secs(5);
+/// Exit animation: slides right to left while fading out.
+pub const TOAST_EXIT: Duration = Duration::from_millis(220);
+const TOAST_EXIT_SHIFT: f32 = 48.0;
+
+pub fn toast_window_h(toasts: usize) -> f32 {
+    stack(toasts.clamp(1, TOASTS_SHOWN), TOAST_H, TOAST_GAP)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum ToastKind {
+    Started,
+    Passed,
+    Failed,
+    Cancelled,
+}
+
+pub struct Toast {
+    pub id: u64,
+    kind: ToastKind,
+    title: String,
+    detail: String,
+    url: String,
+    /// Time left on screen; paused while the pointer is over the stack.
+    pub remaining: Duration,
+    /// Time left of the exit animation, once it has started.
+    pub leaving: Option<Duration>,
+}
+
+impl Toast {
+    pub fn new(id: u64, ev: RunEvent) -> Self {
+        let (note, kind, took) = match ev {
+            RunEvent::Started(note) => (note, ToastKind::Started, None),
+            RunEvent::Finished(note, outcome, took) => {
+                let kind = match outcome {
+                    Outcome::Success => ToastKind::Passed,
+                    Outcome::Failure => ToastKind::Failed,
+                    Outcome::Cancelled => ToastKind::Cancelled,
+                };
+                (note, kind, took)
+            }
+        };
+        let verb = match kind {
+            ToastKind::Started => "started",
+            ToastKind::Passed => "passed",
+            ToastKind::Failed => "failed",
+            ToastKind::Cancelled => "was cancelled",
+        };
+        let mut detail = note.repo.clone();
+        if !note.branch.is_empty() {
+            detail = format!("{detail} · {}", note.branch);
+        }
+        if let Some(secs) = took {
+            detail = format!("{detail} · {}", duration(secs));
+        }
+        Self {
+            id,
+            kind,
+            title: format!("{} {verb}", note.workflow),
+            detail,
+            url: note.html_url,
+            remaining: TOAST_SHOWN_FOR,
+            leaving: None,
+        }
+    }
+}
+
+pub struct ToastStack {
+    model: Entity<Model>,
+}
+
+impl ToastStack {
+    pub fn new(model: Entity<Model>, cx: &mut Context<Self>) -> Self {
+        cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        Self { model }
+    }
+}
+
+impl Render for ToastStack {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = self.model.clone();
+        let m = model.read(cx);
+        let want = toast_window_h(m.toasts.len());
+        if (f32::from(window.viewport_size().height) - want).abs() > 0.5 {
+            window.resize(size(px(TOAST_WINDOW_W), px(want)));
+        }
+        let bottom = !m.cfg.anchor.starts_with("top");
+        // A new window starts with the pointer assumed at (0, 0), inside the stack, so
+        // GPUI reports it hovered without the pointer ever entering. Only a real move
+        // over the stack pauses the timers; leaving it resumes them.
+        let on_move = {
+            let model = model.clone();
+            move |_: &MouseMoveEvent, _: &mut Window, cx: &mut App| {
+                if !model.read(cx).toast_hover {
+                    model.update(cx, |m, _| m.toast_hover = true);
+                }
+            }
+        };
+        let on_hover = {
+            let model = model.clone();
+            move |hovered: &bool, _: &mut Window, cx: &mut App| {
+                if !*hovered {
+                    model.update(cx, |m, _| m.toast_hover = false);
+                }
+            }
+        };
+
+        div()
+            .id("toasts")
+            .size_full()
+            .flex()
+            .flex_col()
+            .when(bottom, |d| d.justify_end())
+            .gap(px(TOAST_GAP))
+            .font_family(m.font_ui.clone())
+            .text_color(text())
+            .on_mouse_move(on_move)
+            .on_hover(on_hover)
+            .children(m.toasts.iter().map(|t| toast(t, m.toast_hover, &model)))
+    }
+}
+
+/// `hovered`: the pointer really is over the stack (see `ToastStack::render`).
+fn toast(t: &Toast, hovered: bool, model: &Entity<Model>) -> impl IntoElement {
+    let lead: AnyElement = match t.kind {
+        ToastKind::Started => spinner(("toast-spin", t.id as usize), 16., amber()).into_any_element(),
+        ToastKind::Passed => icon("circle-check", 16., accent()).into_any_element(),
+        ToastKind::Failed => icon("circle-x", 16., danger()).into_any_element(),
+        ToastKind::Cancelled => icon("circle-x", 16., muted()).into_any_element(),
+    };
+    let group: SharedString = format!("toast-{}", t.id).into();
+    let (id, url) = (t.id, t.url.clone());
+    let open = model.clone();
+    let close = model.clone();
+
+    div()
+        .id(("toast", t.id as usize))
+        .group(group.clone())
+        .relative()
+        .flex_none()
+        .w(px(TOAST_W))
+        .h(px(TOAST_H))
+        .px(px(16.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .rounded(px(10.))
+        .bg(surface())
+        .cursor_pointer()
+        .on_click(move |_, _, cx| {
+            if !url.is_empty() {
+                cx.open_url(&url);
+            }
+            open.update(cx, |m, cx| m.dismiss_toast(id, cx));
+        })
+        .child(lead)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(txt(13.).font_weight(FontWeight::MEDIUM).truncate().child(t.title.clone()))
+                .child(txt(12.).text_color(muted()).truncate().child(t.detail.clone())),
+        )
+        .child(ring(10., border()))
+        // Close button, shown on hover as in Sonner.
+        .child(
+            div()
+                .id(("toast-close", t.id as usize))
+                .absolute()
+                .top(px(6.))
+                .right(px(6.))
+                .size(px(18.))
+                .rounded(px(5.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .opacity(0.)
+                .when(hovered, |d| d.group_hover(group, |s| s.opacity(1.)))
+                .hover(|s| s.bg(surface_2()))
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    close.update(cx, |m, cx| m.dismiss_toast(id, cx));
+                })
+                .child(icon("x", 12., muted())),
+        )
+        .map(|el| {
+            if t.leaving.is_some() {
+                el.with_animation(
+                    ("toast-out", t.id as usize),
+                    Animation::new(TOAST_EXIT).with_easing(ease_in_out),
+                    |el, delta| el.opacity(1. - delta).left(px(-delta * TOAST_EXIT_SHIFT)),
+                )
+                .into_any_element()
+            } else {
+                el.with_animation(
+                    ("toast-in", t.id as usize),
+                    Animation::new(Duration::from_millis(220)).with_easing(ease_out_quint()),
+                    |el, delta| el.opacity(delta).top(px((1. - delta) * 12.)),
+                )
+                .into_any_element()
+            }
+        })
 }

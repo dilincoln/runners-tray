@@ -204,6 +204,30 @@ pub struct GhSnapshot {
     pub loaded: bool,
 }
 
+/// A workflow run that uses self-hosted runners, as shown in a notification.
+#[derive(Debug, Clone)]
+pub struct RunNote {
+    pub repo: String,
+    pub workflow: String,
+    pub branch: String,
+    pub html_url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Outcome {
+    Success,
+    Failure,
+    Cancelled,
+}
+
+#[derive(Debug, Clone)]
+pub enum RunEvent {
+    /// First seen queued or in progress.
+    Started(RunNote),
+    /// Completed, with how long it took in seconds.
+    Finished(RunNote, Outcome, Option<i64>),
+}
+
 // ---------------------------------------------------------------------------
 // Poller
 
@@ -220,7 +244,16 @@ pub struct Poller {
     done_runs: HashMap<u64, Vec<Value>>,
     recent_at: i64,
     last: GhSnapshot,
+    /// Active runs that use self-hosted runners, by run id.
+    tracked: HashMap<u64, RunNote>,
+    /// When `tracked` was last brought up to date; `None` until the first poll.
+    tracked_at: Option<i64>,
+    events: Vec<RunEvent>,
 }
+
+/// After a gap this long without polling, the runs that disappeared meanwhile are old
+/// news: the next poll takes a new baseline instead of announcing them.
+const TRACK_GAP: i64 = 120;
 
 const REPOS_EVERY: i64 = 600;
 const RECENT_EVERY: i64 = 30;
@@ -261,6 +294,9 @@ impl Poller {
             done_runs: HashMap::new(),
             recent_at: 0,
             last: GhSnapshot::default(),
+            tracked: HashMap::new(),
+            tracked_at: None,
+            events: Vec::new(),
         }
     }
 
@@ -350,17 +386,62 @@ impl Poller {
         job.get("runner_name").and_then(Value::as_str).is_some_and(|n| n.starts_with(&self.prefix))
     }
 
+    /// Run events found since the last call.
+    pub fn take_events(&mut self) -> Vec<RunEvent> {
+        std::mem::take(&mut self.events)
+    }
+
+    /// Compares the active self-hosted runs with the previous poll's: new ones started,
+    /// missing ones finished (their conclusion needs one more request).
+    fn track_runs(&mut self, present: HashMap<u64, RunNote>) {
+        let t = now();
+        let fresh = self.tracked_at.is_some_and(|at| t - at <= TRACK_GAP);
+        self.tracked_at = Some(t);
+        if !fresh {
+            self.tracked = present;
+            return;
+        }
+
+        for (id, note) in &present {
+            if !self.tracked.contains_key(id) {
+                self.events.push(RunEvent::Started(note.clone()));
+            }
+        }
+        let gone: Vec<u64> = self.tracked.keys().filter(|id| !present.contains_key(id)).copied().collect();
+        for id in gone {
+            let note = &self.tracked[&id];
+            let Ok(run) = self.gh.get(&format!("/repos/{}/{}/actions/runs/{id}", self.org, note.repo)) else {
+                continue; // Try again next poll.
+            };
+            if s(&run, "status") != "completed" {
+                continue; // Between states (e.g. waiting); keep watching it.
+            }
+            let outcome = match s(&run, "conclusion").as_str() {
+                "success" => Outcome::Success,
+                "cancelled" | "skipped" => Outcome::Cancelled,
+                _ => Outcome::Failure,
+            };
+            let took = ts(&run, "run_started_at").zip(ts(&run, "updated_at")).map(|(a, b)| b - a);
+            let note = self.tracked.remove(&id).expect("tracked run");
+            self.events.push(RunEvent::Finished(note, outcome, took));
+        }
+        for (id, note) in present {
+            self.tracked.entry(id).or_insert(note);
+        }
+    }
+
     /// A runner takes a job only if it carries every label the job asks for.
     fn can_take(&self, job: &Value) -> bool {
-        job.get("labels")
-            .and_then(Value::as_array)
-            .is_some_and(|l| l.iter().filter_map(Value::as_str).all(|x| self.labels.contains(&x.to_lowercase())))
+        job.get("labels").and_then(Value::as_array).is_some_and(|l| {
+            !l.is_empty() && l.iter().filter_map(Value::as_str).all(|x| self.labels.contains(&x.to_lowercase()))
+        })
     }
 
     fn refresh_active(&mut self) -> Result<(), String> {
         let mut running = Vec::new();
         let mut queued = Vec::new();
         let mut demand = 0;
+        let mut present = HashMap::new();
         let mut seen = HashSet::new();
 
         let lists: Vec<(&String, &str)> = self
@@ -386,7 +467,20 @@ impl Poller {
         });
         for ((repo, run), jobs) in active.iter().zip(all_jobs) {
             let workflow = s(run, "name");
-            for job in jobs? {
+            let jobs = jobs?;
+            let uses_pool = jobs.iter().any(|j| self.ours(j) || self.can_take(j));
+            if let (true, Some(id)) = (uses_pool, run.get("id").and_then(Value::as_u64)) {
+                present.insert(
+                    id,
+                    RunNote {
+                        repo: repo.clone(),
+                        workflow: workflow.clone(),
+                        branch: s(run, "head_branch"),
+                        html_url: s(run, "html_url"),
+                    },
+                );
+            }
+            for job in jobs {
                 let st = s(&job, "status");
                 let self_hosted = job
                     .get("labels")
@@ -408,6 +502,7 @@ impl Poller {
         self.last.running = running;
         self.last.queued = queued;
         self.last.demand = demand;
+        self.track_runs(present);
         Ok(())
     }
 
@@ -507,5 +602,79 @@ impl Poller {
         finished.truncate(RECENT_SHOWN);
         self.last.recent = finished;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn poller() -> Poller {
+        Poller::new(std::sync::Arc::new(Gh::new()), "org".into(), "host".into(), &[])
+    }
+
+    fn runs(ids: &[u64]) -> HashMap<u64, RunNote> {
+        ids.iter()
+            .map(|&id| {
+                let note = RunNote {
+                    repo: "elo".into(),
+                    workflow: format!("run {id}"),
+                    branch: "main".into(),
+                    html_url: String::new(),
+                };
+                (id, note)
+            })
+            .collect()
+    }
+
+    fn started(p: &mut Poller) -> Vec<String> {
+        let mut names: Vec<String> = p
+            .take_events()
+            .into_iter()
+            .filter_map(|e| match e {
+                RunEvent::Started(n) => Some(n.workflow),
+                RunEvent::Finished(..) => None,
+            })
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn runs_already_active_at_launch_are_not_announced() {
+        let mut p = poller();
+        p.track_runs(runs(&[1, 2]));
+        assert!(p.take_events().is_empty());
+    }
+
+    #[test]
+    fn a_new_run_is_announced_once() {
+        let mut p = poller();
+        p.track_runs(runs(&[1]));
+        p.track_runs(runs(&[1, 2]));
+        assert_eq!(started(&mut p), vec!["run 2"]);
+        p.track_runs(runs(&[1, 2]));
+        assert!(p.take_events().is_empty());
+    }
+
+    #[test]
+    fn after_a_polling_gap_the_baseline_is_taken_again() {
+        let mut p = poller();
+        p.track_runs(runs(&[1]));
+        p.tracked_at = Some(now() - TRACK_GAP - 1);
+        // Run 1 vanished during the gap: no lookup, no stale "finished" toast.
+        p.track_runs(runs(&[3]));
+        assert!(p.take_events().is_empty());
+        assert_eq!(p.tracked.keys().copied().collect::<Vec<_>>(), vec![3]);
+    }
+
+    #[test]
+    fn jobs_need_every_label_and_at_least_one() {
+        let p = poller();
+        let job = |labels: &[&str]| serde_json::json!({ "labels": labels });
+        assert!(p.can_take(&job(&["self-hosted", "Linux"])));
+        assert!(!p.can_take(&job(&["self-hosted", "Windows"])));
+        assert!(!p.can_take(&job(&["ubuntu-latest"])));
+        assert!(!p.can_take(&job(&[])));
     }
 }
