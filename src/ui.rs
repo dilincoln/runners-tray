@@ -1019,7 +1019,7 @@ const TOAST_GAP: f32 = 8.0;
 pub const TOAST_WINDOW_W: f32 = TOAST_W;
 /// How long a toast stays on screen (paused while hovered).
 const TOAST_SHOWN_FOR: Duration = Duration::from_secs(5);
-/// Exit animation: slides right to left while fading out.
+/// Exit animation: slides left to right, off the screen edge, while fading out.
 pub const TOAST_EXIT: Duration = Duration::from_millis(220);
 const TOAST_EXIT_SHIFT: f32 = 48.0;
 
@@ -1211,7 +1211,7 @@ fn toast(t: &Toast, hovered: bool, model: &Entity<Model>) -> impl IntoElement {
                 el.with_animation(
                     ("toast-out", t.id as usize),
                     Animation::new(TOAST_EXIT).with_easing(ease_in_out),
-                    |el, delta| el.opacity(1. - delta).left(px(-delta * TOAST_EXIT_SHIFT)),
+                    |el, delta| el.opacity(1. - delta).left(px(delta * TOAST_EXIT_SHIFT)),
                 )
                 .into_any_element()
             } else {
